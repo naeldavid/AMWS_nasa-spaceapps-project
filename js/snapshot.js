@@ -281,7 +281,8 @@
         reason:  S.emergency.reason || '',
         sinceS:  S.emergency.active ? Math.max(0, S.met - S.emergency.since) : 0,
         sinceFmt:S.emergency.active ? fmt.dur(Math.max(0, S.met - S.emergency.since)) : ''
-      }
+      },
+      system: { audioEnabled: !!S.audio }
     };
 
     // ensure no NaN/Infinity leak in numeric fields

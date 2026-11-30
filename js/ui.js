@@ -18,21 +18,21 @@
      SEVERITY CHIP HTML — inline SVG icons per severity level
      Icon viewBox="0 0 12 12", shapes match NASA C&W hierarchy
      ----------------------------------------------------------------------- */
-  var CHIP_SVG = {
-    nominal:   '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6l3 3 5-5" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    caution:   '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 10H1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
-    warning:   '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 10H1z" fill="currentColor" stroke-linejoin="round"/></svg>',
-    emergency: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1h4l3 3v4l-3 3H4L1 8V4z" fill="currentColor"/></svg>',
-    advisory:  '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>'
-  };
+  var CHIP_ICON = { nominal: '\u2713', caution: '\u26a0', warning: '\u26a0', emergency: '\u2715', advisory: '\u25cb' };
+  var CLS_LABEL = { nominal: 'NOMINAL', caution: 'CAUTION', warning: 'WARNING', emergency: 'EMERGENCY', advisory: 'ADVISORY' };
+  var SAFE_CLS = { nominal: true, caution: true, warning: true, emergency: true, advisory: true };
 
-  /* Labels shown inside a chip when no explicit text is supplied */
-  var CLS_LABEL = { nominal: 'NOMINAL', caution: 'CAUTION', warning: 'WARNING', emergency: 'EMERGENCY' };
-
-  function chipHTML(cls, text) {
-    var svg = CHIP_SVG[cls] || CHIP_SVG.nominal;
-    var label = text !== undefined ? text : CLS_LABEL[cls] || cls.toUpperCase();
-    return svg + label;
+  function renderChip(el, cls, label) {
+    cls = SAFE_CLS[cls] ? cls : 'nominal';
+    el.textContent = '';
+    var icon = document.createElement('i');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = CHIP_ICON[cls];
+    var text = document.createElement('span');
+    text.textContent = label === undefined ? CLS_LABEL[cls] : String(label);
+    el.appendChild(icon);
+    el.appendChild(text);
+    el.className = 'chip sev-' + cls;
   }
 
   /* -----------------------------------------------------------------------
@@ -73,11 +73,11 @@
       var cls = typeof node === 'string' ? node : node.cls;
       var text = node.unit || node.text || undefined;
       if (!cls) return;
-      var html = chipHTML(cls, text);
-      if (el._chipHtml !== html) {
-        el.innerHTML = html;
-        el._chipHtml = html;
-        el.className = 'chip sev-' + cls;
+      var label = text === undefined ? (CLS_LABEL[cls] || String(cls).toUpperCase()) : String(text);
+      var signature = cls + '|' + label;
+      if (el._chipText !== signature) {
+        renderChip(el, cls, label);
+        el._chipText = signature;
       }
     });
 
@@ -104,8 +104,8 @@
   A.audio = {
     ctx: null,
     _tone: function (f, d, when) {
-      var S = A.state;
-      if (!S || !S.audio) return;
+      var snap = A.currentSnapshot || (A.snapshot ? A.snapshot() : null);
+      if (!snap || !snap.system || !snap.system.audioEnabled) return;
       try {
         this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
         var o = this.ctx.createOscillator(), g = this.ctx.createGain();
