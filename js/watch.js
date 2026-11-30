@@ -6,11 +6,10 @@
    ========================================================================= */
 (function (A) {
   'use strict';
-  var S = A.state, fmt = A.fmt;
+  var fmt = A.fmt;
+  var local = { messages: [], pending: [], returning: false, checklist: {}, emergencySent: false };
+  function view() { return A.snapshot(); }
   var root, screenEl, stack = ['home'], current = 'home', trace = null, sig = '';
-  S.msgs = [];
-  S.returning = false;
-  S.checklist = {};
 
   /* ---------- DOM builders: all changing values enter as text nodes ---------- */
   function el(tag, cls, text) {
@@ -131,7 +130,7 @@
   }
   function navScreen() {
     var scroll=el('div','w-scroll');
-    if (S.phase !== 'SURFACE') {
+    if (A.snapshot().location.phase !== 'SURFACE') {
       var traj=el('div','w-traj'), bar=el('div','traj-bar'); add(bar,el('i','traj-fill'),el('em','traj-craft','◆'));
       var ends=add(el('div','traj-ends'),el('span',null,'EARTH'),bindText('span','destination'));
       add(traj,el('span','lbl','TRAJECTORY'),bar,ends);
@@ -178,14 +177,14 @@
   function sentBlock(text,small,cls) { return add(el('div','w-sent'+(cls?' '+cls:'')),el('i',null,'✓'),document.createTextNode(text),el('small',null,small)); }
   function contactScreen() {
     var scroll=el('div','w-scroll'), sent;
-    if (S.emSent) sent=sentBlock('EMERGENCY PACKET TRANSMITTED','Vitals + suit telemetry attached');
+    if (local.emergencySent) sent=sentBlock('EMERGENCY PACKET TRANSMITTED','Vitals + suit telemetry attached');
     else sent=hold('emSend','SEND EMERGENCY + TELEMETRY','red wide',1200);
     add(scroll,delayPair('ONE-WAY','delay','EARLIEST REPLY','rtt'),sent,sentBlock('HAB CREW NOTIFIED','Local link · <1 s','ok'),el('p','w-callout','Earth cannot respond in time for immediate decisions. FOLLOW LOCAL PROCEDURE → LIFE SUPPORT.'));
     return add(el('div'),head('CONTACT EARTH','EMERGENCY'),scroll);
   }
   function lifeScreen() {
     var scroll=el('div','w-scroll'), steps=['STOP ACTIVITY · REST','SECONDARY O₂ — OPEN','CO₂ SCRUBBER — SWITCH TO B','COOLING / FAN — MAX','NOTIFY CREW · START RETURN'];
-    steps.forEach(function(text,index){var done=!!S.checklist[index],b=keyed('button','act','check','w-check'+(done?' done':''));b.dataset.i=String(index);add(b,el('i',null,done?'✓':String(index+1)),document.createTextNode(text));scroll.appendChild(b);});
+    steps.forEach(function(text,index){var done=!!local.checklist[index],b=keyed('button','act','check','w-check'+(done?' done':''));b.dataset.i=String(index);add(b,el('i',null,done?'✓':String(index+1)),document.createTextNode(text));scroll.appendChild(b);});
     add(scroll,kv('O₂ REMAINING','o2Time'),kv('BATTERY REMAINING','battTime'));
     return add(el('div'),head('LIFE SUPPORT','CONCEPT PROCEDURE'),scroll);
   }
@@ -193,7 +192,7 @@
     var scroll=el('div','w-scroll'), turn=el('div','w-turn'), navSvg=svg('svg',null,{viewBox:'-50 -50 100 100'});
     navSvg.appendChild(svg('circle','rg',{r:46})); navSvg.appendChild(svg('path','turn-arrow',{d:'M0 -38 L16 -6 L6 -6 L6 30 L-6 30 L-6 -6 L-16 -6 Z'}));
     add(turn,navSvg,add(el('div'),el('span','lbl','HABITAT'),bindText('b','habDist'),bindText('small','habBearing')));
-    var state=S.returning?sentBlock('RETURN ROUTE ACTIVE','Follow arrow · crew tracking','ok'):hold('startReturn','START RETURN ROUTE','red wide',1200);
+    var state=local.returning?sentBlock('RETURN ROUTE ACTIVE','Follow arrow · crew tracking','ok'):hold('startReturn','START RETURN ROUTE','red wide',1200);
     add(scroll,turn,delayPair('WALK TIME','walkback','MARGIN','margin'),state);
     return add(el('div'),head('RETURN TO HAB','SIM NAV'),scroll);
   }
@@ -225,7 +224,7 @@
     if (stack.length > 1) { stack.pop(); current = stack[stack.length - 1]; render(); }
     else home();
   }
-  function home() { go(S.emergency.active ? 'emergency' : 'home', true); }
+  function home() { go(view().emergency.active ? 'emergency' : 'home', true); }
 
   /* ---------- per-tick dynamic parts ---------- */
   function update(force) {
@@ -247,11 +246,11 @@
       var box = screenEl.querySelector('.w-msgs'), h = messageSignature();
       if (box && box._h !== h) { box.textContent = ''; box.appendChild(messageNodes()); box._h = h; }
     }
-    if (current === 'nav' && S.phase === 'SURFACE') {
+    if (current === 'nav' && view().location.phase === 'SURFACE') {
       var svg = screenEl.querySelector('.radar'); if (svg) navSVG(svg);
     }
-    if (current === 'nav' && S.phase !== 'SURFACE') {
-      var sc = A.sim.scenario(), p = sc.toGo === null ? 1 : sc.dist / (sc.dist + sc.toGo);
+    if (current === 'nav' && view().location.phase !== 'SURFACE') {
+      var p = view().navigation.scenarioProgress;
       var f = screenEl.querySelector('.traj-fill'), c = screenEl.querySelector('.traj-craft');
       if (f) { f.style.width = (p * 100) + '%'; c.style.left = (p * 100) + '%'; }
     }
@@ -277,12 +276,12 @@
   }
 
   function messageSignature() {
-    return String(S.met) + '|' + S.msgs.slice(0,6).map(function (m) { return [m.dir,m.from,m.text,m.pri,m.t,m.eta,m.age].join(':'); }).join('|');
+    return String(view().met.seconds) + '|' + local.messages.slice(0,6).map(function (m) { return [m.dir,m.from,m.text,m.pri,m.t,m.eta,m.age].join(':'); }).join('|');
   }
   function messageNodes() {
-    var fragment = document.createDocumentFragment(), now = S.met;
-    if (!S.msgs.length) { fragment.appendChild(note('No messages this shift.')); return fragment; }
-    S.msgs.slice(0,6).forEach(function (m) {
+    var fragment = document.createDocumentFragment(), now = view().met.seconds;
+    if (!local.messages.length) { fragment.appendChild(note('No messages this shift.')); return fragment; }
+    local.messages.slice(0,6).forEach(function (m) {
       var outgoing=m.dir==='out', status=outgoing ? (now<m.eta ? 'IN TRANSIT · '+fmt.hms(m.eta-now) : 'DELIVERED ✓') : 'RCVD · SENT '+fmt.dur(m.age+(now-m.t))+' AGO';
       var rowEl=el('div','w-msg '+(outgoing?'out':'in')+(m.pri?' pri':''));
       add(rowEl,el('span',null,(outgoing?'▲ ':'▼ ')+m.from),el('b',null,m.text),el('small',null,status));
@@ -293,10 +292,10 @@
 
   function navSVG(svg) {
     var scale = 61 / 1000; // 1 km per middle ring... ring spacing ≈ 0.5 km
-    var h = S.nav.heading * Math.PI / 180;
-    if (!S.nav.rover) S.nav.rover = { x: 0, y: 0 };
+    var nav = view().navigation;
+    var h = nav.heading * Math.PI / 180;
     function rel(x, y) { // heading-up rotation
-      var dx = x - S.nav.x, dy = y - S.nav.y;
+      var dx = x - nav.x, dy = y - nav.y;
       var rx = dx * Math.cos(h) - dy * Math.sin(h), ry = dx * Math.sin(h) + dy * Math.cos(h);
       var px = rx * scale, py = -ry * scale, r = Math.hypot(px, py);
       if (r > 88) { px *= 88 / r; py *= 88 / r; }
@@ -306,18 +305,19 @@
     var rov = svg.querySelector('.rover');
     var rose = svg.querySelector('.rose');
     if (hab) hab.setAttribute('transform', 'translate(' + rel(0, 0) + ')');
-    if (rov) rov.setAttribute('transform', 'translate(' + rel(S.nav.rover.x, S.nav.rover.y) + ')');
-    if (rose) rose.setAttribute('transform', 'rotate(' + (-S.nav.heading) + ')');
+    if (rov) rov.setAttribute('transform', 'translate(' + rel(nav.mapMarker.x, nav.mapMarker.y) + ')');
+    if (rose) rose.setAttribute('transform', 'rotate(' + (-nav.heading) + ')');
   }
 
   /* ---------- actions ---------- */
   function sendMsg(text, pri, toCrew) {
-    var d = toCrew ? 0.3 : A.sim.oneWayDelay();
-    S.msgs.unshift({ dir: 'out', from: toCrew ? 'TO HAB CREW' : (pri ? 'PRIORITY → MCC' : 'TO MCC'), text: text, pri: pri, t: S.met, eta: S.met + d });
+    var snap = view(), met = snap.met.seconds, d = toCrew ? 0.3 : snap.comms.oneWayS;
+    local.messages.unshift({ dir: 'out', from: toCrew ? 'TO HAB CREW' : (pri ? 'PRIORITY → MCC' : 'TO MCC'), text: text, pri: pri, t: met, eta: met + d });
     var reply = toCrew ? 'COPY — TRACKING YOU' : (pri ? 'PRIORITY ACK — FLIGHT SURGEON REVIEWING' : 'ACK — ' + text);
     var think = toCrew ? 3 : (pri ? 45 : 120);
-    S.pending = S.pending || [];
-    S.pending.push({ at: S.met + d * 2 + think, msg: { dir: 'in', from: toCrew ? 'ASTRONAUT-02 (HAB)' : 'MISSION CONTROL', text: reply, pri: pri, age: d } });
+    local.pending.push({ at: met + d * 2 + think, msg: { dir: 'in', from: toCrew ? 'ASTRONAUT-02 (HAB)' : 'MISSION CONTROL', text: reply, pri: pri, age: d } });
+    if (local.messages.length > 100) local.messages.length = 100;
+    if (local.pending.length > 100) local.pending.length = 100;
     A.audio.click();
   }
   var actions = {
@@ -328,9 +328,9 @@
     send: function (el) { sendMsg(A.CANNED_MESSAGES[+el.dataset.i], false); back(); },
     emcomm: function () { sendMsg('EMERGENCY — CREW MEMBER AT RISK', true); A.emergency.activate('CREW · EMERGENCY COMM'); },
     cancelEm: function () { A.emergency.cancel(); },
-    emSend: function () { S.emSent = true; sendMsg('EMERGENCY · TELEMETRY ATTACHED', true); render(); },
-    check: function (el) { var i = +el.dataset.i; S.checklist[i] = !S.checklist[i]; render(); },
-    startReturn: function () { S.returning = true; render(); }
+    emSend: function () { local.emergencySent = true; sendMsg('EMERGENCY · TELEMETRY ATTACHED', true); render(); },
+    check: function (el) { var i = +el.dataset.i; local.checklist[i] = !local.checklist[i]; render(); },
+    startReturn: function () { local.returning = true; render(); }
   };
 
   /* Hold-to-confirm: pointer must stay down for data-ms; release cancels. */
@@ -385,27 +385,35 @@
       if (backBtn) backBtn.addEventListener('click', back);
       var ackBtn = root.querySelector('[data-hw="ack"]');
       if (ackBtn) ackBtn.addEventListener('click', function () { A.alerts.ackAll(); go('alerts'); });
-      actions.hwEmergency = function () { if (!S.emergency.active) A.emergency.activate('CREW-INITIATED'); };
+      actions.hwEmergency = function () { if (!view().emergency.active) A.emergency.activate('CREW-INITIATED'); };
       render();
     },
     go: go, home: home, back: back,
     current: function () { return current; },
     tick: function () {
       /* deliver pending incoming messages */
-      if (S.pending) S.pending = S.pending.filter(function (p) { if (S.met >= p.at) { S.msgs.unshift(p.msg); return false; } return true; });
+      var snap = view(), met = snap.met.seconds;
+      if (local.pending.length) local.pending = local.pending.filter(function (p) { if (met >= p.at) { local.messages.unshift(p.msg); if (local.messages.length > 100) local.messages.length = 100; return false; } return true; });
       /* return route: steer toward habitat */
-      if (S.returning && S.phase === 'SURFACE') {
-        var brg = A.sim.habBearing(), diff = ((brg - S.nav.heading + 540) % 360) - 180;
-        S.nav.heading = (S.nav.heading + diff * 0.15 + 360) % 360;
-        if (A.sim.habDistance() < 30) S.returning = false;
+      if (local.returning && snap.location.phase === 'SURFACE') {
+        var nav = snap.navigation;
+        var diff = ((nav.habBearing - nav.heading + 540) % 360) - 180;
+        A.setNavigationHeading((nav.heading + diff * 0.15 + 360) % 360);
+        if (nav.habDistanceM < 30) local.returning = false;
       }
       update(false);
     },
     frame: function (dt) { if (trace) trace.frame(dt); var lc = screenEl.querySelector('canvas.w-light'); if (lc && A.signalStrip) A.signalStrip(lc, performance.now() / 1000); },
     rerender: render,
     seedMessages: function () {
-      var d = A.sim.oneWayDelay();
-      S.msgs = [{ dir: 'in', from: 'MISSION CONTROL', text: S.location === 'MARS' ? 'WX: DUST OPACITY τ 0.6 · NO STORM ACTIVITY' : 'SPACE WX: NO SOLAR ACTIVITY FORECAST', t: S.met, age: d + 40 }];
-    }
+      var snap = view(), d = snap.comms.oneWayS;
+      local.messages = [{ dir: 'in', from: 'MISSION CONTROL', text: snap.location.id === 'MARS' ? 'WX: DUST OPACITY τ 0.6 · NO STORM ACTIVITY' : 'SPACE WX: NO SOLAR ACTIVITY FORECAST', t: snap.met.seconds, age: d + 40 }];
+    },
+    resetState: function () {
+      local.messages = []; local.pending = []; local.returning = false;
+      local.checklist = {}; local.emergencySent = false;
+      this.seedMessages();
+    },
+    metrics: function () { return { messages: local.messages.length, pendingMessages: local.pending.length }; }
   };
 })(window.AMWS);

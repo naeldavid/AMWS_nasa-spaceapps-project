@@ -182,7 +182,7 @@
       doseMission: 0,    // mSv — cumulative mission dose
 
       /* Navigation (surface) — habitat at origin, astronaut position in metres */
-      nav: { x: -980, y: 1000, heading: 214 },
+      nav: { x: -980, y: 1000, heading: 214, rover: { x: 0, y: 0 } },
 
       /* Random-walk noise offsets (keep state across steps) */
       walk: { spo2: 0, temp: 0, resp: 0, co2: 0, sig: 0 },
@@ -287,6 +287,39 @@
       return true;
     },
 
+    setConsumable: function (key, value) {
+      if (key !== 'o2' && key !== 'suitBatt') return false;
+      value = Number(value);
+      if (!isFinite(value)) return false;
+      S[key] = clamp(value, 0, 100);
+      if (key === 'suitBatt') S.suitBattTarget = null;
+      return true;
+    },
+    setSpeStage: function (value) {
+      if (!C.SPE_STAGES[value]) return false;
+      S.speStage = value; return true;
+    },
+    setTimeScale: function (value) {
+      value = Number(value);
+      if (!isFinite(value)) return false;
+      S.timeScale = clamp(value, 1, 60); return true;
+    },
+    setSystemOption: function (key, value) {
+      if (key !== 'audio' && key !== 'autoEmergency') return false;
+      S[key] = !!value; return true;
+    },
+    setRampsPaused: function (paused) { S.rampsPaused = !!paused; },
+    setBatteryTarget: function (value) {
+      value = Number(value);
+      if (!isFinite(value)) return false;
+      S.suitBattTarget = clamp(value, 0, 100); return true;
+    },
+    setBatteryDrain: function (value) {
+      value = Number(value);
+      if (!isFinite(value)) return false;
+      S.suitBattDrain = clamp(value, 0, 100); return true;
+    },
+
 
     /* Ramp a base or top-level key linearly over dur seconds. */
     ramp: function (key, to, dur) {
@@ -306,6 +339,13 @@
     /* ---- Computed properties used by assess.js and ui.js ---- */
 
     habDistance: function () { return Math.hypot(S.nav.x, S.nav.y); },  // metres
+
+    mapMarkerPosition: function () { return { x: S.nav.rover.x, y: S.nav.rover.y }; },
+
+    setHeading: function (value) {
+      value = Number(value);
+      if (isFinite(value)) S.nav.heading = (value % 360 + 360) % 360;
+    },
 
     habBearing: function () {
       return (Math.atan2(-S.nav.x, -S.nav.y) * 180 / Math.PI + 360) % 360;
@@ -455,6 +495,8 @@
       return Math.abs(d) < eps ? 0 : d > 0 ? 1 : -1;
     }
   };
+
+  A.setNavigationHeading = A.sim.setHeading;
 
   applyScenario();
 })(window.AMWS);

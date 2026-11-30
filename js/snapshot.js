@@ -68,6 +68,7 @@
     var nextEv = evs.filter(function (e) { return e.t > el; })[0] || evs[evs.length - 1];
     var met = {
       days:              Math.floor(metS / 86400),
+      seconds:            metS,
       hms:               fmt.hms(metS % 86400),
       label:             'DAY ' + Math.floor(metS / 86400) + ' \u00b7 ' + fmt.hms(metS % 86400),
       nextEvent:         nextEv.name,
@@ -76,6 +77,7 @@
 
     /* ---- location ---- */
     var location = {
+      id:        S.location,
       name:      (S.environment==='CUSTOM' ? 'CUSTOM' : loc.name),
       phase:     S.phase,
       label:     (S.environment==='CUSTOM' ? 'CUSTOM — SURFACE' : sc.label),
@@ -84,6 +86,28 @@
       env:       sc.env,
       distEarth: fmt.km(sc.dist),
       site:      loc.site
+    };
+
+    var navigation = {
+      x: S.nav.x,
+      y: S.nav.y,
+      heading: S.nav.heading,
+      mapMarker: sim.mapMarkerPosition(),
+      habDistanceM: sim.habDistance(),
+      habBearing: sim.habBearing(),
+      scenarioProgress: sc.toGo === null ? 1 : sc.dist / (sc.dist + sc.toGo)
+    };
+
+    var controls = {
+      targets: {
+        metabolic: S.base.metabolic || S.metabolic, spo2: S.base.spo2,
+        temp: S.base.temp, resp: S.base.resp, co2: S.base.co2,
+        suitP: S.base.suitP, o2: S.o2, suitBatt: S.suitBatt
+      },
+      environmentId: S.environment || (S.location === 'EARTH' ? 'EARTH_ORBIT' : S.location),
+      customEnvironment: S.customEnv ? Object.assign({}, S.customEnv) : null,
+      speStage: S.speStage || 'NORMAL', commMode: S.commMode,
+      timeScale: S.timeScale, audio: !!S.audio, autoEmergency: !!S.autoEmergency
     };
 
     /* ---- vitals ---- */
@@ -277,15 +301,18 @@
       evaElapsed:  evaElapsed,
       alerts:      alerts,
       environment: environment,
+      navigation: navigation,
+      controls:    controls,
       history:     history,
       overallCls:  CLS_MAP[Math.min(3, worstAlert)],
       emergency: {
         active:  S.emergency.active,
+        suppressed: !!S.emergency.suppressed,
         reason:  S.emergency.reason || '',
         sinceS:  S.emergency.active ? Math.max(0, S.met - S.emergency.since) : 0,
         sinceFmt:S.emergency.active ? fmt.dur(Math.max(0, S.met - S.emergency.since)) : ''
       },
-      system: { audioEnabled: !!S.audio }
+      system: { audioEnabled: !!S.audio, autoEmergency: !!S.autoEmergency }
     };
 
     // ensure no NaN/Infinity leak in numeric fields
