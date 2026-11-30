@@ -55,6 +55,21 @@ ok(t5.batteryFactor===A.THERMAL_FACTOR_MAX && t5.coolantFactor===1, 'cold extrem
 var t6 = A.thermalFactors(70, false);
 ok(t6.coolantFactor===1 && t6.batteryFactor===1 && t6.coupled===false, 'presets unaffected even if outside band (coupled false)');
 
+/* Consumable drain units — the helpers and remaining-time displays use percent/second. */
+console.log('\n--- Consumable drain units ---');
+A.sim.reset();
+S.timeScale = 1;
+S.metabolic = A.METABOLIC_BASE;
+S.base.metabolic = A.METABOLIC_BASE;
+S.o2 = 100; S.suitBatt = 100; S.coolant = 100; S.scrubber = 100;
+var expectedDrainPctPerS = 100 / (7 * 3600);
+A.sim.step(1);
+near(100 - S.o2, expectedDrainPctPerS, 1e-9, 'O2 loses expected percent at 1000 BTU/hr');
+near(100 - S.suitBatt, expectedDrainPctPerS, 1e-9, 'battery loses expected percent at 1000 BTU/hr');
+near(100 - S.coolant, expectedDrainPctPerS, 1e-9, 'coolant loses expected percent at 1000 BTU/hr');
+near(100 - S.scrubber, expectedDrainPctPerS, 1e-9, 'scrubber loses expected percent at 1000 BTU/hr');
+near(A.sim.o2SecondsAtCurrent(), S.o2 / expectedDrainPctPerS, 1e-6, 'O2 time remaining uses same drain rate');
+
 /* Equivalence: CUSTOM == MARS preset */
 console.log('\n--- Equivalence: CUSTOM == MARS preset ---');
 A.sim.reset(); A.sim.setLocation('MARS'); S.phase='SURFACE';

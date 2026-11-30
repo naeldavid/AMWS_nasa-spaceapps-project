@@ -390,7 +390,8 @@
       var eva = (S.phase === 'SURFACE' || S.phase === 'LANDING');
       if (eva) {
         var tf = thermalFactors();
-        S.o2 = clamp(S.o2 - o2DrainRatePerS(S.metabolic) * sdt * 100, 0, 100);
+        // Drain helpers return percent per second, so apply them directly to simulated seconds.
+        S.o2 = clamp(S.o2 - o2DrainRatePerS(S.metabolic) * sdt, 0, 100);
         // Extra O₂ leak at low pressure (ASSUMPTION: leak proportional to pressure drop)
         if (v.suitP < 4.0) {
           S.o2 = clamp(S.o2 - (4.0 - v.suitP) * 0.5 * sdt, 0, 100);
@@ -400,10 +401,10 @@
           S.suitBatt += (S.suitBattTarget - S.suitBatt) * (1 - Math.exp(-dt / 3));
           if (Math.abs(S.suitBatt - S.suitBattTarget) < 0.3) S.suitBattTarget = null;
         } else {
-          S.suitBatt = clamp(S.suitBatt - battDrainRatePerS(S.metabolic, S.suitBattDrain) * (tf.batteryFactor || 1) * sdt * 100, 0, 100);
+          S.suitBatt = clamp(S.suitBatt - battDrainRatePerS(S.metabolic, S.suitBattDrain) * (tf.batteryFactor || 1) * sdt, 0, 100);
         }
-        S.coolant  = clamp(S.coolant  - coolantDrainRatePerS(S.metabolic) * (tf.coolantFactor || 1) * sdt * 100, 0, 100);
-        S.scrubber = clamp(S.scrubber - scrubberDrainRatePerS(S.metabolic) * sdt * 100, 0, 100);
+        S.coolant  = clamp(S.coolant  - coolantDrainRatePerS(S.metabolic) * (tf.coolantFactor || 1) * sdt, 0, 100);
+        S.scrubber = clamp(S.scrubber - scrubberDrainRatePerS(S.metabolic) * sdt, 0, 100);
       }
       S.watchBatt = clamp(S.watchBatt - (100 / (36 * 3600)) * sdt, 0, 100);
 
