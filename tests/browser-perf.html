@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AMWS browser performance check</title>
+<style>
+  body{font:16px system-ui;background:#10141c;color:#e6e9ef;padding:1rem} iframe{width:100%;height:80vh;border:1px solid #394352} pre{white-space:pre-wrap}
+</style>
+<h1>AMWS browser performance check</h1>
+<p>The normal-speed sample starts after the app loads. After five minutes, start the 60× sample.</p>
+<button id="stop" disabled>Finish current five-minute sample</button>
+<button id="max" disabled>Start five-minute maximum-speed sample</button>
+<pre id="status">Loading app…</pre>
+<iframe id="app" src="../index.html?view=wrist" title="AMWS test app"></iframe>
+<script>
+  (function(){
+    var frame=document.getElementById('app'), status=document.getElementById('status'), stop=document.getElementById('stop'), results=[], last=null, samples=[], started=0, startStats=null, label='';
+    function stats(w){return {heapBytes:w.performance.memory?w.performance.memory.usedJSHeapSize:null,nodes:w.document.querySelectorAll('*').length};}
+    function begin(name){var w=frame.contentWindow;label=name;samples=[];last=null;started=w.performance.now();startStats=stats(w);status.textContent=name+' sample running';stop.disabled=false;}
+    function end(){var w=frame.contentWindow, sorted=samples.slice().sort(function(a,b){return a-b;});var p99=sorted.length?sorted[Math.ceil(sorted.length*.99)-1]:null;var out={label:label,durationMs:Math.round(w.performance.now()-started),frames:samples.length,frameMsAverage:samples.length?samples.reduce(function(a,b){return a+b;},0)/samples.length:null,frameMsWorst1Percent:p99,start:startStats,end:stats(w)};results.push(out);status.textContent=JSON.stringify(results,null,2);stop.disabled=true;return out;}
+    frame.addEventListener('load',function(){var w=frame.contentWindow, nativeRaf=w.requestAnimationFrame.bind(w);w.requestAnimationFrame=function(cb){return nativeRaf(function(ts){if(last!==null)samples.push(ts-last);last=ts;cb(ts);});};document.getElementById('max').disabled=false;begin('normal speed');});
+    stop.addEventListener('click',end);
+    document.getElementById('max').addEventListener('click',function(){var d=frame.contentDocument;d.querySelector('[data-drawer="toggle"]').click();d.querySelector('[data-seg="timeScale"] [data-v="60"]').click();begin('maximum time scale (60×)');});
+  })();
+</script>
