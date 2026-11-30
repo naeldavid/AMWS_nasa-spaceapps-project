@@ -12,189 +12,204 @@
   S.returning = false;
   S.checklist = {};
 
-  /* ---------- small template helpers ---------- */
-  function row(label, valKey, unit, chipKey, sub) {
-    return '<div class="w-row" data-sev="' + chipKey + '"><div class="w-row-l"><span class="lbl">' + label + '</span>' +
-      (sub ? '<small data-t="' + sub + '"></small>' : '') + '</div><div class="w-row-v"><b data-t="' + valKey + '"></b><u>' + unit + '</u></div>' +
-      '<span data-chip="' + chipKey + '"></span></div>';
+  /* ---------- DOM builders: all changing values enter as text nodes ---------- */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
   }
-  function head(title, sub) {
-    return '<header class="w-head"><button class="w-back" data-act="back" aria-label="Back">‹</button><h2>' + title + '</h2>' +
-      (sub ? '<span class="w-head-sub">' + sub + '</span>' : '') + '</header>';
+  function svg(tag, cls, attrs) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (cls) e.setAttribute('class', cls);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]);
+    return parent;
+  }
+  function bindText(tag, key, cls) { var e = el(tag, cls); e.dataset.t = key; return e; }
+  function keyed(tag, attr, key, cls) { var e = el(tag, cls); e.dataset[attr] = key; return e; }
+  function btn(label, cls, attr, value) {
+    var b = el('button', cls, label);
+    if (attr) b.dataset[attr] = value;
+    return b;
+  }
+  function note(text, cls) { return el('p', 'w-note' + (cls ? ' ' + cls : ''), text); }
+  function kv(label, key) { return add(el('div', 'w-kv'), el('span', null, label), bindText('b', key)); }
+  function head(title, sub, subKey) {
+    var h = el('header', 'w-head'), backBtn = btn('\u2039', 'w-back', 'act', 'back');
+    backBtn.setAttribute('aria-label', 'Back');
+    add(h, backBtn, el('h2', null, title));
+    if (subKey) add(h, bindText('span', subKey, 'w-head-sub'));
+    else if (sub) add(h, el('span', 'w-head-sub', sub));
+    return h;
   }
   function hold(act, label, cls, ms) {
-    return '<button class="w-btn hold ' + (cls || '') + '" data-hold="' + act + '" data-ms="' + (ms || 1200) + '"><span class="fill"></span><span class="t">' + label + '</span><small>HOLD TO CONFIRM</small></button>';
+    var b = el('button', 'w-btn hold ' + (cls || ''));
+    b.dataset.hold = act; b.dataset.ms = String(ms || 1200);
+    add(b, el('span', 'fill'), el('span', 't', label), el('small', null, 'HOLD TO CONFIRM'));
+    return b;
   }
-  var ICONS = {
-    vitals: '<svg viewBox="0 0 24 24"><path d="M2 12h4l2-5 4 10 2-5h8"/></svg>',
-    suit: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M5 22v-4a7 7 0 0 1 14 0v4"/><path d="M9.5 8h5"/></svg>',
-    mission: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-    nav: '<svg viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z"/></svg>',
-    comms: '<svg viewBox="0 0 24 24"><path d="M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/><circle cx="12" cy="12" r="1.5"/></svg>',
-    alerts: '<svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>'
-  };
-  function navBtn(id, label, sevKey) {
-    return '<button class="w-appnav-btn" data-go="' + id + '" aria-label="' + label + '"' + (sevKey ? ' data-sev="' + sevKey + '"' : '') + '>' + ICONS[id] + '<span>' + label + '</span></button>';
+  function row(label, valKey, unit, chipKey, sub, assumed) {
+    var r = keyed('div', 'sev', chipKey, 'w-row'), left = el('div', 'w-row-l'), labelEl = el('span', 'lbl', label);
+    if (assumed) add(labelEl, el('span', 'badge-assumed', 'ASSUMED'));
+    add(left, labelEl); if (sub) add(left, bindText('small', sub));
+    var value = add(el('div', 'w-row-v'), bindText('b', valKey), el('u', null, unit));
+    add(r, left, value, keyed('span', 'chip', chipKey));
+    return r;
   }
   function metricTile(go, label, valKey, unit, sevKey) {
-    return '<button class="w-metric" data-go="' + go + '" data-sev="' + sevKey + '">' +
-      '<span class="m-label">' + label + '</span>' +
-      '<span class="m-value"><span data-t="' + valKey + '"></span>' + (unit ? '<small>' + unit + '</small>' : '') + '</span>' +
-      '<span class="m-state" data-chip="' + sevKey + '"></span></button>';
+    var b = keyed('button', 'go', go, 'w-metric'); b.dataset.sev = sevKey;
+    var value = add(el('span', 'm-value'), bindText('span', valKey));
+    if (unit) add(value, el('small', null, unit));
+    return add(b, el('span', 'm-label', label), value, keyed('span', 'chip', sevKey, 'm-state'));
   }
-
-  /* ---------- screen templates ---------- */
-  var T = {
-    home: function () {
-      return '<div class="w-crit" hidden><button class="w-crit-main" data-go="alerts" aria-label="Open alerts"><i class="w-crit-icon">!</i><span class="w-crit-t"></span></button><button class="w-crit-ack" data-act="ack" aria-label="Acknowledge alerts">ACK</button></div>' +
-        '<div class="w-home-hero">' +
-          '<div class="w-home-hero-main"><span class="lbl">RETURN MARGIN</span>' +
-            '<div class="hero-value"><span data-t="marginHero"></span></div>' +
-            '<div class="hero-limit">LIMIT: <span data-t="marginLimiting"></span> <span class="hero-limit-note">(lowest remaining)</span></div>' +
-            '<div class="hero-range" data-t="marginRange"></div></div>' +
-          '<div class="w-home-hero-side"><span class="alert-pill" data-sev="overallAlert"><span data-chip="overallAlert"></span></span></div>' +
-        '</div>' +
-        '<div class="w-metrics">' +
-          metricTile('vitals', 'HR', 'hr', 'bpm', 'hr') +
-          metricTile('vitals', 'SpO₂', 'spo2', '%', 'spo2') +
-          metricTile('suit', 'SUIT PSI', 'suitP', '', 'suitP') +
-          metricTile('comms', 'EARTH DELAY', 'delay', '', 'link') +
-        '</div>' +
-        '<nav class="w-appnav" aria-label="Watch apps">' +
-          navBtn('vitals', 'VITALS', 'hr') + navBtn('suit', 'SUIT', 'suit') + navBtn('mission', 'MISSION', '') +
-          navBtn('nav', 'NAV', 'margin') + navBtn('comms', 'COMMS', 'link') + navBtn('alerts', 'ALERTS', 'alerts') +
-        '</nav>';
-    },
-
-    vitals: function () {
-      return head('VITALS', 'SIMULATED') +
-        '<div class="w-trace" data-sev="hr"><canvas class="cardio"></canvas><div class="w-trace-v"><b data-t="hr"></b><u>BPM</u></div></div>' +
-        '<div class="w-scroll">' + row('HEART RATE', 'hr', 'BPM', 'hr', 'hrTrend') + row('SpO₂', 'spo2', '%', 'spo2', 'spo2Trend') +
-        row('RESPIRATION', 'resp', '/MIN', 'resp', 'respTrend') + row('BODY TEMP', 'temp', '°C', 'temp', 'tempTrend') +
-        '<p class="w-note">Readings are simulated. Vitals thresholds shown are labelled ASSUMED where not flight-certified.</p></div>';
-    },
-
-    suit: function () {
-      return head('SUIT', '<span data-t="suitMode"></span>') + '<div class="w-scroll">' +
-        row('PRESSURE <span class="badge-assumed">ASSUMED</span>', 'suitP', 'PSI', 'suitP', null) + row('O₂ SUPPLY', 'o2', '%', 'o2', 'o2Time') +
-        row('CO₂ (ppCO₂)', 'co2', 'mmHg', 'co2', 'co2Trend') + row('SUIT TEMP', 'suitT', '°C', 'suitT', null) +
-        row('SUIT BATTERY', 'suitBatt', '%', 'suitBatt', 'battTime') +
-        '<p class="w-note">Time remaining figures assume the current metabolic rate. Pressure bands are ASSUMED.</p></div>';
-    },
-
-    mission: function () {
-      return head('MISSION', 'ASTRONAUT-01') + '<div class="w-scroll">' +
-        '<div class="w-block"><span class="lbl">MISSION ELAPSED</span><b class="xl" data-t="met"></b></div>' +
-        '<div class="w-block hl"><span class="lbl">NEXT · <em data-t="nextEventName"></em></span><b class="xl" data-t="nextEvent"></b></div>' +
-        '<div class="w-kv"><span>DESTINATION</span><b data-t="destination"></b></div>' +
-        '<div class="w-kv"><span>PHASE</span><b data-t="phase"></b></div>' +
-        '<div class="w-kv"><span>FROM EARTH</span><b data-t="distEarth"></b></div>' +
-        '<div class="w-kv"><span>TO DESTINATION</span><b data-t="distDest"></b></div>' +
-        '<div class="w-kv"><span>GRAVITY</span><b data-t="gravity"></b></div>' +
-        '<div class="w-kv"><span>RADIATION TODAY</span><b><span data-t="doseToday"></span> mSv</b></div></div>';
-    },
-
-    nav: function () {
-      if (S.phase !== 'SURFACE') {
-        return head('NAV', 'SIMULATED') + '<div class="w-scroll"><div class="w-traj"><span class="lbl">TRAJECTORY</span>' +
-          '<div class="traj-bar"><i class="traj-fill"></i><em class="traj-craft">◆</em></div><div class="traj-ends"><span>EARTH</span><span data-t="destination"></span></div></div>' +
-          '<div class="w-kv"><span>FROM EARTH</span><b data-t="distEarth"></b></div><div class="w-kv"><span>TO GO</span><b data-t="distDest"></b></div>' +
-          '<div class="w-kv"><span>PHASE</span><b data-t="phase"></b></div><div class="w-kv"><span>ENVIRONMENT</span><b data-t="env"></b></div>' +
-          '<p class="w-note">Trajectory data would come from the spacecraft guidance computer. Simulated.</p></div>';
-      }
-      return head('NAV', 'RELATIVE · SIM') + '<div class="w-scroll">' +
-        '<div class="w-radar"><svg viewBox="-100 -100 200 200" class="radar">' +
-        '<circle r="92" class="rg"/><circle r="61" class="rg"/><circle r="30" class="rg"/>' +
-        '<g class="rose"><text y="-80">N</text><text x="80" y="4">E</text><text y="88">S</text><text x="-80" y="4">W</text></g>' +
-        '<g class="hab"><rect x="-7" y="-7" width="14" height="14"/><text y="22">HAB</text></g>' +
-        '<g class="rover"><circle r="4"/><text y="14">ROVER</text></g>' +
-        '<path class="me" d="M0 -11 L7 8 L0 4 L-7 8 Z"/></svg>' +
-        '<div class="w-radar-scale">RINGS 0.5 km · HEADING-UP</div></div>' +
-        '<div class="w-navgrid"><div><span class="lbl">HABITAT</span><b data-t="habDist"></b><small data-t="habBearing"></small></div>' +
-        '<div><span class="lbl">WALK BACK</span><b data-t="walkback"></b><small data-t="walkbackPace"></small></div>' +
-        '<div data-sev="margin"><span class="lbl">RETURN MARGIN</span><b data-t="margin"></b><small data-t="marginRange"></small><span data-chip="margin"></span></div>' +
-        '<div><span class="lbl">HEADING</span><b data-t="heading"></b><small data-t="altitude"></small></div></div>' +
-        '<p class="w-note tight">Beacon-based relative navigation concept — not GPS. Simulated.</p></div>';
-    },
-
-    comms: function () {
-      return head('COMMS', 'DELAYED LINK') + '<div class="w-scroll">' +
-        '<div class="w-link" data-sev="link"><div><span class="lbl">EARTH LINK</span><span data-chip="link"></span></div>' +
-        '<div class="bars" data-bars=""><i></i><i></i><i></i><i></i></div><div><span class="lbl">SIGNAL</span><b data-t="signalLabel"></b></div></div>' +
-        '<div class="w-delay"><div><span class="lbl">ONE-WAY DELAY</span><b data-t="delay"></b></div><div><span class="lbl">ROUND TRIP</span><b data-t="rtt"></b></div></div>' +
-        '<canvas class="w-light"></canvas><p class="w-note tight" data-t="relay"></p>' +
-        '<div class="w-grid2"><button class="w-btn" data-go="compose">SEND MSG</button><button class="w-btn amber" data-act="priority">PRIORITY</button>' +
-        '<button class="w-btn cyan" data-act="crew">CREW LINK</button>' + hold('emcomm', 'EMERG COMM', 'red', 1200) + '</div>' +
-        '<span class="lbl">MESSAGE LOG</span><div class="w-msgs"></div></div>';
-    },
-
-    compose: function () {
-      return head('SEND', 'SELECT MESSAGE') + '<div class="w-scroll">' +
-        A.CANNED_MESSAGES.map(function (m, i) { return '<button class="w-btn wide" data-act="send" data-i="' + i + '">' + m + '</button>'; }).join('') +
-        '<p class="w-note">Pre-set messages avoid typing with gloves. Voice input would be a future option.</p></div>';
-    },
-
-    alerts: function () {
-      return head('ALERTS', '<span data-t="alertCount"></span> ACTIVE') + '<div class="w-scroll"><div class="w-alerts"></div>' +
-        '<button class="w-btn wide" data-act="ack">ACKNOWLEDGE ALL</button></div>';
-    },
-
-    emergency: function () {
-      return '<header class="w-em-head"><b>EMERGENCY</b><span><span data-t="emReason"></span> · T+<span data-t="emSince"></span></span></header>' +
-        '<div class="w-scroll">' +
-        '<div class="w-em-tiles">' +
-        '<div data-sev="hr"><span class="lbl">HR</span><b data-t="hr"></b></div>' +
-        '<div data-sev="spo2"><span class="lbl">SpO₂ / O₂</span><b><span data-t="spo2"></span><em>/<span data-t="o2"></span></em></b></div>' +
-        '<div data-sev="suitP"><span class="lbl">PRESS PSI</span><b data-t="suitP"></b></div>' +
-        '<div data-sev="co2"><span class="lbl">CO₂ mmHg</span><b data-t="co2"></b></div>' +
-        '<div data-sev="suitBatt"><span class="lbl">BATT %</span><b data-t="suitBatt"></b></div>' +
-        '<div data-sev="link"><span class="lbl">COMMS</span><b class="sm" data-t="link"></b></div></div>' +
-        '<div class="w-em-btns"><button class="w-btn red" data-go="emContact">CONTACT EARTH</button><button class="w-btn red" data-go="emLife">LIFE SUPPORT</button>' +
-        '<button class="w-btn red" data-go="emReturn">RETURN TO HAB</button><button class="w-btn red" data-go="emMedical">MEDICAL DATA</button></div>' +
-        hold('cancelEm', 'CANCEL EMERGENCY', 'ghost wide', 1600) +
-        '</div>';
-    },
-
-    emContact: function () {
-      var sent = S.emSent;
-      return head('CONTACT EARTH', 'EMERGENCY') + '<div class="w-scroll">' +
-        '<div class="w-delay"><div><span class="lbl">ONE-WAY</span><b data-t="delay"></b></div><div><span class="lbl">EARLIEST REPLY</span><b data-t="rtt"></b></div></div>' +
-        (sent ? '<div class="w-sent"><i>✓</i>EMERGENCY PACKET TRANSMITTED<small>Vitals + suit telemetry attached</small></div>' :
-          hold('emSend', 'SEND EMERGENCY + TELEMETRY', 'red wide', 1200)) +
-        '<div class="w-sent ok"><i>✓</i>HAB CREW NOTIFIED<small>Local link · &lt;1 s</small></div>' +
-        '<p class="w-callout">Earth cannot respond in time for immediate decisions. FOLLOW LOCAL PROCEDURE → LIFE SUPPORT.</p></div>';
-    },
-
-    emLife: function () {
-      var steps = ['STOP ACTIVITY · REST', 'SECONDARY O₂ — OPEN', 'CO₂ SCRUBBER — SWITCH TO B', 'COOLING / FAN — MAX', 'NOTIFY CREW · START RETURN'];
-      return head('LIFE SUPPORT', 'CONCEPT PROCEDURE') + '<div class="w-scroll">' +
-        steps.map(function (s, i) {
-          var done = S.checklist[i];
-          return '<button class="w-check' + (done ? ' done' : '') + '" data-act="check" data-i="' + i + '"><i>' + (done ? '✓' : (i + 1)) + '</i>' + s + '</button>';
-        }).join('') +
-        '<div class="w-kv"><span>O₂ REMAINING</span><b data-t="o2Time"></b></div><div class="w-kv"><span>BATTERY REMAINING</span><b data-t="battTime"></b></div></div>';
-    },
-
-    emReturn: function () {
-      return head('RETURN TO HAB', 'SIM NAV') + '<div class="w-scroll">' +
-        '<div class="w-turn"><svg viewBox="-50 -50 100 100"><circle r="46" class="rg"/><path class="turn-arrow" d="M0 -38 L16 -6 L6 -6 L6 30 L-6 30 L-6 -6 L-16 -6 Z"/></svg>' +
-        '<div><span class="lbl">HABITAT</span><b data-t="habDist"></b><small data-t="habBearing"></small></div></div>' +
-        '<div class="w-delay"><div><span class="lbl">WALK TIME</span><b data-t="walkback"></b></div><div data-sev="margin"><span class="lbl">MARGIN</span><b data-t="margin"></b></div></div>' +
-        (S.returning ? '<div class="w-sent ok"><i>✓</i>RETURN ROUTE ACTIVE<small>Follow arrow · crew tracking</small></div>' : hold('startReturn', 'START RETURN ROUTE', 'red wide', 1200)) +
-        '</div>';
-    },
-
-    emMedical: function () {
-      return head('MEDICAL DATA', 'SIMULATED') + '<div class="w-trace" data-sev="hr"><canvas class="cardio"></canvas><div class="w-trace-v"><b data-t="hr"></b><u>BPM</u></div></div>' +
-        '<div class="w-scroll">' + row('SpO₂', 'spo2', '%', 'spo2', 'spo2Trend') + row('RESPIRATION', 'resp', '/MIN', 'resp', 'respTrend') +
-        row('BODY TEMP', 'temp', '°C', 'temp', null) +
-        '<p class="w-note">Medical snapshot auto-attached to emergency packet. Not a diagnosis.</p></div>';
+  function navButton(id, label, sevKey) {
+    var paths = {
+      vitals: [['path',{d:'M2 12h4l2-5 4 10 2-5h8'}]],
+      suit: [['circle',{cx:12,cy:8,r:5}],['path',{d:'M5 22v-4a7 7 0 0 1 14 0v4'}],['path',{d:'M9.5 8h5'}]],
+      mission: [['circle',{cx:12,cy:12,r:9}],['path',{d:'M12 7v5l3 2'}]],
+      nav: [['path',{d:'M12 2l7 19-7-4-7 4z'}]],
+      comms: [['path',{d:'M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7'}],['circle',{cx:12,cy:12,r:1.5}]],
+      alerts: [['path',{d:'M12 3l10 18H2z'}],['path',{d:'M12 10v5M12 18v.5'}]]
+    };
+    var b = keyed('button', 'go', id, 'w-appnav-btn');
+    if (sevKey) b.dataset.sev = sevKey;
+    b.setAttribute('aria-label', label);
+    var icon = svg('svg', null, { viewBox:'0 0 24 24', 'aria-hidden':'true' });
+    paths[id].forEach(function (p) { icon.appendChild(svg(p[0], null, p[1])); });
+    return add(b, icon, el('span', null, label));
+  }
+  function appNav() {
+    var nav = el('nav', 'w-appnav'); nav.setAttribute('aria-label', 'Watch apps');
+    return add(nav, navButton('vitals','VITALS','hr'), navButton('suit','SUIT','suit'), navButton('mission','MISSION'), navButton('nav','NAV','margin'), navButton('comms','COMMS','link'), navButton('alerts','ALERTS','alerts'));
+  }
+  function traceBlock() { return add(keyed('div','sev','hr','w-trace'), el('canvas','cardio'), add(el('div','w-trace-v'),bindText('b','hr'),el('u',null,'BPM'))); }
+  function delayPair(labelA,keyA,labelB,keyB) {
+    var d=el('div','w-delay');
+    return add(d,add(el('div'),el('span','lbl',labelA),bindText('b',keyA)),add(el('div'),el('span','lbl',labelB),bindText('b',keyB)));
+  }
+  function radar() {
+    var r=svg('svg','radar',{viewBox:'-100 -100 200 200','aria-label':'Relative position radar'});
+    [92,61,30].forEach(function (radius) { r.appendChild(svg('circle','rg',{r:radius})); });
+    var rose=svg('g','rose'); [['N',0,-80],['E',80,4],['S',0,88],['W',-80,4]].forEach(function (p) { rose.appendChild(svg('text',null,{x:p[1],y:p[2]})).textContent=p[0]; });
+    var hab=svg('g','hab'); hab.appendChild(svg('rect',null,{x:-7,y:-7,width:14,height:14})); hab.appendChild(svg('text',null,{y:22})).textContent='HAB';
+    var rover=svg('g','rover'); rover.appendChild(svg('circle',null,{r:4})); rover.appendChild(svg('text',null,{y:14})).textContent='ROVER';
+    return add(r,rose,hab,rover,svg('path','me',{d:'M0 -11 L7 8 L0 4 L-7 8 Z'}));
+  }
+  function homeScreen() {
+    var crit=el('div','w-crit'), main=keyed('button','go','alerts','w-crit-main'); crit.hidden=true;
+    main.setAttribute('aria-label','Open alerts'); add(main,el('i','w-crit-icon','!'),el('span','w-crit-t'));
+    var ack=btn('ACK','w-crit-ack','act','ack'); ack.setAttribute('aria-label','Acknowledge alerts'); add(crit,main,ack);
+    var hero=el('div','w-home-hero'), hm=el('div','w-home-hero-main');
+    add(hm,el('span','lbl','RETURN MARGIN'),add(el('div','hero-value'),bindText('span','marginHero')));
+    var limit=el('div','hero-limit'); add(limit,document.createTextNode('LIMIT: '),bindText('span','marginLimiting'),el('span','hero-limit-note','(lowest remaining)'));
+    add(hm,limit,bindText('div','marginRange','hero-range'));
+    var hs=el('div','w-home-hero-side'), pill=keyed('span','sev','overallAlert','alert-pill'); add(pill,keyed('span','chip','overallAlert')); add(hs,pill); add(hero,hm,hs);
+    var metrics=el('div','w-metrics'); add(metrics,metricTile('vitals','HR','hr','bpm','hr'),metricTile('vitals','SpO₂','spo2','%','spo2'),metricTile('suit','SUIT PSI','suitP','','suitP'),metricTile('comms','EARTH DELAY','delay','','link'));
+    return add(el('div'),crit,hero,metrics,appNav());
+  }
+  function vitalsScreen() {
+    var scroll=el('div','w-scroll');
+    add(scroll,row('HEART RATE','hr','BPM','hr','hrTrend'),row('SpO₂','spo2','%','spo2','spo2Trend'),row('RESPIRATION','resp','/MIN','resp','respTrend'),row('BODY TEMP','temp','°C','temp','tempTrend'),note('Readings are simulated. Vitals thresholds shown are labelled ASSUMED where not flight-certified.'));
+    return add(el('div'),head('VITALS','SIMULATED'),traceBlock(),scroll);
+  }
+  function suitScreen() {
+    var scroll=el('div','w-scroll');
+    add(scroll,row('PRESSURE','suitP','PSI','suitP',null,true),row('O₂ SUPPLY','o2','%','o2','o2Time'),row('CO₂ (ppCO₂)','co2','mmHg','co2','co2Trend'),row('SUIT TEMP','suitT','°C','suitT'),row('SUIT BATTERY','suitBatt','%','suitBatt','battTime'),note('Time remaining figures assume the current metabolic rate. Pressure bands are ASSUMED.'));
+    return add(el('div'),head('SUIT',null,'suitMode'),scroll);
+  }
+  function missionScreen() {
+    var scroll=el('div','w-scroll'), block=add(el('div','w-block'),el('span','lbl','MISSION ELAPSED'),bindText('b','met','xl'));
+    var next=el('div','w-block hl'), nextLbl=el('span','lbl'); add(nextLbl,document.createTextNode('NEXT · '),bindText('em','nextEventName'));
+    add(next,nextLbl,bindText('b','nextEvent','xl'));
+    add(scroll,block,next,kv('DESTINATION','destination'),kv('PHASE','phase'),kv('FROM EARTH','distEarth'),kv('TO DESTINATION','distDest'),kv('GRAVITY','gravity'));
+    var rad=el('div','w-kv'), rv=el('b'); add(rv,bindText('span','doseToday'),document.createTextNode(' mSv')); add(rad,el('span',null,'RADIATION TODAY'),rv); add(scroll,rad);
+    return add(el('div'),head('MISSION','ASTRONAUT-01'),scroll);
+  }
+  function navScreen() {
+    var scroll=el('div','w-scroll');
+    if (S.phase !== 'SURFACE') {
+      var traj=el('div','w-traj'), bar=el('div','traj-bar'); add(bar,el('i','traj-fill'),el('em','traj-craft','◆'));
+      var ends=add(el('div','traj-ends'),el('span',null,'EARTH'),bindText('span','destination'));
+      add(traj,el('span','lbl','TRAJECTORY'),bar,ends);
+      add(scroll,traj,kv('FROM EARTH','distEarth'),kv('TO GO','distDest'),kv('PHASE','phase'),kv('ENVIRONMENT','env'),note('Trajectory data would come from the spacecraft guidance computer. Simulated.'));
+      return add(el('div'),head('NAV','SIMULATED'),scroll);
     }
-  };
+    var radarWrap=el('div','w-radar'); add(radarWrap,radar(),el('div','w-radar-scale','RINGS 0.5 km · HEADING-UP'));
+    var grid=el('div','w-navgrid');
+    add(grid,add(el('div'),el('span','lbl','HABITAT'),bindText('b','habDist'),bindText('small','habBearing')));
+    add(grid,add(el('div'),el('span','lbl','WALK BACK'),bindText('b','walkback'),bindText('small','walkbackPace')));
+    var margin=keyed('div','sev','margin'), mc=keyed('span','chip','margin'); add(margin,el('span','lbl','RETURN MARGIN'),bindText('b','margin'),bindText('small','marginRange'),mc); add(grid,margin);
+    add(grid,add(el('div'),el('span','lbl','HEADING'),bindText('b','heading'),bindText('small','altitude')));
+    add(scroll,radarWrap,grid,note('Beacon-based relative navigation concept — not GPS. Simulated.','tight'));
+    return add(el('div'),head('NAV','RELATIVE · SIM'),scroll);
+  }
+  function commsScreen() {
+    var scroll=el('div','w-scroll'), link=keyed('div','sev','link','w-link'), left=add(el('div'),el('span','lbl','EARTH LINK'),keyed('span','chip','link'));
+    var bars=el('div','bars'); bars.dataset.bars=''; for(var i=0;i<4;i++) bars.appendChild(el('i'));
+    add(link,left,bars,add(el('div'),el('span','lbl','SIGNAL'),bindText('b','signalLabel')));
+    var grid=el('div','w-grid2');
+    add(grid,btn('SEND MSG','w-btn','go','compose'),btn('PRIORITY','w-btn amber','act','priority'),btn('CREW LINK','w-btn cyan','act','crew'),hold('emcomm','EMERG COMM','red',1200));
+    add(scroll,link,delayPair('ONE-WAY DELAY','delay','ROUND TRIP','rtt'),el('canvas','w-light'),bindText('p','relay','w-note tight'),grid,el('span','lbl','MESSAGE LOG'),el('div','w-msgs'));
+    return add(el('div'),head('COMMS','DELAYED LINK'),scroll);
+  }
+  function composeScreen() {
+    var scroll=el('div','w-scroll');
+    A.CANNED_MESSAGES.forEach(function (message,index) { var b=btn(message,'w-btn wide','act','send'); b.dataset.i=String(index); scroll.appendChild(b); });
+    add(scroll,note('Pre-set messages avoid typing with gloves. Voice input would be a future option.'));
+    return add(el('div'),head('SEND','SELECT MESSAGE'),scroll);
+  }
+  function alertsScreen() {
+    var scroll=el('div','w-scroll'), sub=el('span','w-head-sub'); add(sub,bindText('span','alertCount'),document.createTextNode(' ACTIVE'));
+    var h=head('ALERTS'); h.appendChild(sub);
+    add(scroll,el('div','w-alerts'),btn('ACKNOWLEDGE ALL','w-btn wide','act','ack'));
+    return add(el('div'),h,scroll);
+  }
+  function emergencyScreen() {
+    var h=el('header','w-em-head'), line=el('span'); add(line,bindText('span','emReason'),document.createTextNode(' · T+'),bindText('span','emSince')); add(h,el('b',null,'EMERGENCY'),line);
+    var scroll=el('div','w-scroll'), tiles=el('div','w-em-tiles');
+    [['hr','HR','hr'],['spo2','SpO₂ / O₂','spo2'],['suitP','PRESS PSI','suitP'],['co2','CO₂ mmHg','co2'],['suitBatt','BATT %','suitBatt'],['link','COMMS','link']].forEach(function(p){ var box=keyed('div','sev',p[0]); add(box,el('span','lbl',p[1]),bindText('b',p[2],p[0]==='link'?'sm':'')); tiles.appendChild(box); });
+    var actions=el('div','w-em-btns'); [['emContact','CONTACT EARTH'],['emLife','LIFE SUPPORT'],['emReturn','RETURN TO HAB'],['emMedical','MEDICAL DATA']].forEach(function(p){actions.appendChild(keyed('button','go',p[0],'w-btn red')).textContent=p[1];});
+    return add(el('div'),h,add(scroll,tiles,actions,hold('cancelEm','CANCEL EMERGENCY','ghost wide',1600)));
+  }
+  function sentBlock(text,small,cls) { return add(el('div','w-sent'+(cls?' '+cls:'')),el('i',null,'✓'),document.createTextNode(text),el('small',null,small)); }
+  function contactScreen() {
+    var scroll=el('div','w-scroll'), sent;
+    if (S.emSent) sent=sentBlock('EMERGENCY PACKET TRANSMITTED','Vitals + suit telemetry attached');
+    else sent=hold('emSend','SEND EMERGENCY + TELEMETRY','red wide',1200);
+    add(scroll,delayPair('ONE-WAY','delay','EARLIEST REPLY','rtt'),sent,sentBlock('HAB CREW NOTIFIED','Local link · <1 s','ok'),el('p','w-callout','Earth cannot respond in time for immediate decisions. FOLLOW LOCAL PROCEDURE → LIFE SUPPORT.'));
+    return add(el('div'),head('CONTACT EARTH','EMERGENCY'),scroll);
+  }
+  function lifeScreen() {
+    var scroll=el('div','w-scroll'), steps=['STOP ACTIVITY · REST','SECONDARY O₂ — OPEN','CO₂ SCRUBBER — SWITCH TO B','COOLING / FAN — MAX','NOTIFY CREW · START RETURN'];
+    steps.forEach(function(text,index){var done=!!S.checklist[index],b=keyed('button','act','check','w-check'+(done?' done':''));b.dataset.i=String(index);add(b,el('i',null,done?'✓':String(index+1)),document.createTextNode(text));scroll.appendChild(b);});
+    add(scroll,kv('O₂ REMAINING','o2Time'),kv('BATTERY REMAINING','battTime'));
+    return add(el('div'),head('LIFE SUPPORT','CONCEPT PROCEDURE'),scroll);
+  }
+  function returnScreen() {
+    var scroll=el('div','w-scroll'), turn=el('div','w-turn'), navSvg=svg('svg',null,{viewBox:'-50 -50 100 100'});
+    navSvg.appendChild(svg('circle','rg',{r:46})); navSvg.appendChild(svg('path','turn-arrow',{d:'M0 -38 L16 -6 L6 -6 L6 30 L-6 30 L-6 -6 L-16 -6 Z'}));
+    add(turn,navSvg,add(el('div'),el('span','lbl','HABITAT'),bindText('b','habDist'),bindText('small','habBearing')));
+    var state=S.returning?sentBlock('RETURN ROUTE ACTIVE','Follow arrow · crew tracking','ok'):hold('startReturn','START RETURN ROUTE','red wide',1200);
+    add(scroll,turn,delayPair('WALK TIME','walkback','MARGIN','margin'),state);
+    return add(el('div'),head('RETURN TO HAB','SIM NAV'),scroll);
+  }
+  function medicalScreen() {
+    var scroll=el('div','w-scroll'); add(scroll,row('SpO₂','spo2','%','spo2','spo2Trend'),row('RESPIRATION','resp','/MIN','resp','respTrend'),row('BODY TEMP','temp','°C','temp'),note('Medical snapshot auto-attached to emergency packet. Not a diagnosis.'));
+    var traceBlockEl=traceBlock();
+    return add(el('div'),head('MEDICAL DATA','SIMULATED'),traceBlockEl,scroll);
+  }
+  var T = { home:homeScreen, vitals:vitalsScreen, suit:suitScreen, mission:missionScreen, nav:navScreen,
+    comms:commsScreen, compose:composeScreen, alerts:alertsScreen, emergency:emergencyScreen,
+    emContact:contactScreen, emLife:lifeScreen, emReturn:returnScreen, emMedical:medicalScreen };
 
   /* ---------- router ---------- */
   function render() {
-    screenEl.innerHTML = T[current]();
+    screenEl.textContent = '';
+    screenEl.appendChild(T[current]());
     screenEl.dataset.screen = current;
     sig = '';
     var cv = screenEl.querySelector('canvas.cardio');
@@ -226,11 +241,11 @@
     }
     if (current === 'alerts') {
       var act = A.alerts.active(), s = act.map(function (a) { return a.key + a.sev + a.acked; }).join('|');
-      if (force || s !== sig) { sig = s; screenEl.querySelector('.w-alerts').innerHTML = alertsHTML(act); }
+      if (force || s !== sig) { sig = s; var alertsBox = screenEl.querySelector('.w-alerts'); if (alertsBox) { alertsBox.textContent = ''; alertsBox.appendChild(alertsNodes(act)); } }
     }
     if (current === 'comms') {
-      var box = screenEl.querySelector('.w-msgs'), h = msgsHTML();
-      if (box && box._h !== h) { box.innerHTML = h; box._h = h; }
+      var box = screenEl.querySelector('.w-msgs'), h = messageSignature();
+      if (box && box._h !== h) { box.textContent = ''; box.appendChild(messageNodes()); box._h = h; }
     }
     if (current === 'nav' && S.phase === 'SURFACE') {
       var svg = screenEl.querySelector('.radar'); if (svg) navSVG(svg);
@@ -245,25 +260,35 @@
     }
   }
 
-  function alertsHTML(act) {
-    var html = act.map(function (a) {
-      return '<div class="w-alert sev-' + a.sev + (a.acked ? ' acked' : '') + '"><i>' + A.ICON[a.sev] + '</i><div><b>' + a.title + '</b><small>' + a.action + '</small></div></div>';
-    }).join('');
-    var keys = {}; act.forEach(function (a) { keys[a.group] = 1; });
-    var nominal = [['LIFE SUPPORT', 'LIFE SUPPORT NOMINAL'], ['HEALTH', 'VITALS WITHIN LIMITS'], ['COMMS', 'EARTH LINK STABLE'], ['ENVIRONMENT', 'RADIATION NORMAL'], ['MISSION', 'RETURN MARGIN ADEQUATE']]
-      .filter(function (n) { return !keys[n[0]]; })
-      .map(function (n) { return '<div class="w-alert sev-0"><i>✓</i><div><b>' + n[1] + '</b></div></div>'; }).join('');
-    return html + nominal;
+  function alertsNodes(act) {
+    var fragment = document.createDocumentFragment(), keys = {};
+    act.forEach(function (a) {
+      keys[a.group] = 1;
+      var sev = Math.max(0, Math.min(3, Number(a.sev) || 0));
+      var rowEl = el('div', 'w-alert sev-' + sev + (a.acked ? ' acked' : ''));
+      var icon = el('i', null, A.ICON[sev >= 3 ? 2 : sev]); icon.setAttribute('aria-hidden','true');
+      add(rowEl, icon, add(el('div'),el('b',null,a.title),el('small',null,a.action)));
+      fragment.appendChild(rowEl);
+    });
+    [['LIFE SUPPORT','LIFE SUPPORT NOMINAL'],['HEALTH','VITALS WITHIN LIMITS'],['COMMS','EARTH LINK STABLE'],['ENVIRONMENT','RADIATION NORMAL'],['MISSION','RETURN MARGIN ADEQUATE']]
+      .filter(function (item) { return !keys[item[0]]; })
+      .forEach(function (item) { var rowEl=el('div','w-alert sev-0'), icon=el('i',null,'✓'); icon.setAttribute('aria-hidden','true'); add(rowEl,icon,add(el('div'),el('b',null,item[1]))); fragment.appendChild(rowEl); });
+    return fragment;
   }
 
-  function msgsHTML() {
-    if (!S.msgs.length) return '<p class="w-note">No messages this shift.</p>';
-    return S.msgs.slice(0, 6).map(function (m) {
-      var st, now = S.met;
-      if (m.dir === 'out') st = now < m.eta ? 'IN TRANSIT · ' + fmt.hms(m.eta - now) : 'DELIVERED ✓';
-      else st = 'RCVD · SENT ' + fmt.dur(m.age + (now - m.t)) + ' AGO';
-      return '<div class="w-msg ' + m.dir + (m.pri ? ' pri' : '') + '"><span>' + (m.dir === 'out' ? '▲ ' : '▼ ') + m.from + '</span><b>' + m.text + '</b><small>' + st + '</small></div>';
-    }).join('');
+  function messageSignature() {
+    return String(S.met) + '|' + S.msgs.slice(0,6).map(function (m) { return [m.dir,m.from,m.text,m.pri,m.t,m.eta,m.age].join(':'); }).join('|');
+  }
+  function messageNodes() {
+    var fragment = document.createDocumentFragment(), now = S.met;
+    if (!S.msgs.length) { fragment.appendChild(note('No messages this shift.')); return fragment; }
+    S.msgs.slice(0,6).forEach(function (m) {
+      var outgoing=m.dir==='out', status=outgoing ? (now<m.eta ? 'IN TRANSIT · '+fmt.hms(m.eta-now) : 'DELIVERED ✓') : 'RCVD · SENT '+fmt.dur(m.age+(now-m.t))+' AGO';
+      var rowEl=el('div','w-msg '+(outgoing?'out':'in')+(m.pri?' pri':''));
+      add(rowEl,el('span',null,(outgoing?'▲ ':'▼ ')+m.from),el('b',null,m.text),el('small',null,status));
+      fragment.appendChild(rowEl);
+    });
+    return fragment;
   }
 
   function navSVG(svg) {
