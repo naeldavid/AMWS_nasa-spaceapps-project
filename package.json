@@ -11,6 +11,8 @@
     "boot-smoke":   "node tests/boot-smoke.js",
     "env-check":    "node tests/env-check.js",
     "check-cuts":   "node tools/check-cuts.js",
-    "test":         "node tests/boot-smoke.js && node tools/check-cuts.js && node tests/sim-check.js && node tests/assess-check.js && node tests/demo-check.js && node tests/env-check.js"
+    "fuzz-check":   "node tests/fuzz-check.js",
+    "soak-check":   "node tests/soak-check.js",
+    "test":         "node tests/boot-smoke.js && node tools/check-cuts.js && node tests/sim-check.js && node tests/assess-check.js && node tests/demo-check.js && node tests/env-check.js && node tests/guards-selftest.js && node tools/check-dom-safety.js && node tools/check-ui-boundary.js && node tests/fuzz-check.js"
   }
 }

@@ -1,21 +1,20 @@
 #!/usr/bin/env node
-/* =========================================================================
-tools/check-ui-boundary.js — Fail if any of these patterns appear in UI files:
-   A.state, sim internals, or A.LIMITS.
-   Presenter.js may call an explicit, listed set of sim setters.
-   Also fail on numeric literals in UI files that look like thresholds.
-*/
+/* Enforce snapshot reads and the presenter's declared simulation setters. */
+'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-
-const files = [
+const FILES = [
   'js/ui.js', 'js/watch.js', 'js/dashboard.js', 'js/charts.js', 'js/presenter.js',
   'index.html', 'README.md'
 ];
+const EXPECTED_PRESENTER_SETTERS = [
+  'ramp', 'setLocation', 'setPhase', 'setComm', 'setEnvironment', 'setCustomEnvField', 'reset',
+  'setConsumable', 'setSpeStage', 'setTimeScale', 'setSystemOption', 'setRampsPaused',
+  'setBatteryTarget', 'setBatteryDrain'
+];
 
-let found = 0;
 function maskCommentsAndStrings(source) {
   var chars = source.split(''), state = 'code';
   for (var i = 0; i < source.length; i++) {
@@ -38,20 +37,59 @@ function maskCommentsAndStrings(source) {
   return chars.join('');
 }
 
-for (const f of files) {
-  const source = fs.readFileSync(path.join(ROOT, f), 'utf8');
-  const content = maskCommentsAndStrings(source);
-  const match = content.match(/A\.state|sim\.(o2Seconds|battSeconds|walkbackSeconds)|A\.LIMITS/i);
-  if (match) {
-    console.log(`  FAIL  ${f}: found "${match[0]}"`);
-    found++;
-  }
+function parseAllowedSetters(source) {
+  var match = source.match(/Allowed A\.sim setters:\s*([^\n*]+)/);
+  return match ? match[1].split(',').map(function (name) { return name.trim(); }).filter(Boolean) : [];
 }
 
-if (found > 0) {
-  console.log(`\nFAIL: ${found} issue(s) found`);
-  process.exit(1);
-} else {
-  console.log('\nPASS: no UI boundary violations');
-  process.exit(0);
+function scan(source, options) {
+  options = options || {};
+  var file = options.file || '', allowed = options.allowedSetters || [], code = maskCommentsAndStrings(source), findings = [], m;
+  var stateRe = /\bA\s*(?:\.\s*(state|LIMITS)\b|\[\s*(['"])(state|LIMITS)\2\s*\])/g;
+  while ((m = stateRe.exec(code))) findings.push({ line: lineAt(code, m.index), pattern: 'A.' + (m[1] || m[3]) });
+  var bracketStateRe = /\bA\s*\[\s*(['"])(state|LIMITS)\1\s*\]/g;
+  while ((m = bracketStateRe.exec(source))) {
+    if (code[m.index] === 'A') findings.push({ line: lineAt(source, m.index), pattern: 'A.' + m[2] });
+  }
+  var simRe = /\bA\s*(?:\.\s*sim\b|\[\s*(['"])sim\1\s*\])/g;
+  while ((m = simRe.exec(code))) {
+    var tail = code.slice(simRe.lastIndex), methodMatch = tail.match(/^\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/);
+    var method = methodMatch && methodMatch[1];
+    if (!method || file !== 'js/presenter.js' || allowed.indexOf(method) < 0) {
+      findings.push({ line: lineAt(code, m.index), pattern: 'A.sim' + (method ? '.' + method : ' (indirect or computed access)') });
+    }
+  }
+  var bracketSimRe = /\bA\s*\[\s*(['"])sim\1\s*\]/g;
+  while ((m = bracketSimRe.exec(source))) {
+    if (code[m.index] === 'A') findings.push({ line: lineAt(source, m.index), pattern: 'A.sim (computed access)' });
+  }
+  return findings.sort(function (a, b) { return a.line - b.line; });
+}
+
+function lineAt(source, offset) { return source.slice(0, offset).split('\n').length; }
+
+module.exports = {
+  scan: scan,
+  parseAllowedSetters: parseAllowedSetters,
+  expectedPresenterSetters: EXPECTED_PRESENTER_SETTERS.slice(),
+  files: FILES.slice()
+};
+
+if (require.main === module) {
+  var presenterSource = fs.readFileSync(path.join(ROOT, 'js/presenter.js'), 'utf8');
+  var allowed = parseAllowedSetters(presenterSource), headerProblem = allowed.join(',') !== EXPECTED_PRESENTER_SETTERS.join(',');
+  if (headerProblem) console.log('  FAIL  js/presenter.js: declared sim setter list does not match guard policy');
+  var found = headerProblem ? 1 : 0;
+  FILES.forEach(function (file) {
+    var source = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    scan(source, { file: file, allowedSetters: allowed }).forEach(function (finding) {
+      console.log('  FAIL  ' + file + ':' + finding.line + ' found "' + finding.pattern + '"');
+      found++;
+    });
+  });
+  if (found) {
+    console.log('\nFAIL: ' + found + ' issue(s) found');
+    process.exit(1);
+  }
+  console.log('\nPASS: UI reads snapshots and presenter uses only declared sim setters');
 }

@@ -594,6 +594,7 @@ window.AMWS = window.AMWS || {};
 
   // ASSUMPTION: input validation helper for CUSTOM environment fields
   A.validateEnvField = function (field, value) {
+    if (typeof value === 'string' && value.trim() === '') return { ok:false, value:null };
     var v = Number(value);
     if (!isFinite(v)) return { ok:false, value:null };
     var min, max;

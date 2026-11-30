@@ -93,10 +93,10 @@ function callArgs(code, open, close) {
 function lineAt(source, offset) { return source.slice(0, offset).split('\n').length; }
 
 function scan(source) {
-  var code = maskNonCode(source), findings = [], re = /\.\s*(innerHTML|outerHTML)\s*=|\.\s*insertAdjacentHTML\s*\(/g, m;
+  var code = maskNonCode(source), findings = [], re = /\.\s*(innerHTML|outerHTML)\s*(\+=|=)|\.\s*insertAdjacentHTML\s*\(/g, m;
   while ((m = re.exec(code))) {
     var kind = m[1] || 'insertAdjacentHTML', safe = false;
-    if (m[1]) safe = pureLiteralAt(source, re.lastIndex);
+    if (m[1]) safe = m[2] === '=' && pureLiteralAt(source, re.lastIndex);
     else {
       var open = code.indexOf('(', m.index), close = matchingParen(code, open), second = close < 0 ? null : callArgs(code, open, close);
       safe = second !== null && pureLiteralAt(source, second) && (function () {
@@ -140,18 +140,22 @@ function selfTest() {
   return failed;
 }
 
-if (process.argv.indexOf('--self-test') >= 0) process.exit(selfTest() ? 1 : 0);
+module.exports = { scan: scan, maskNonCode: maskNonCode, sourceFiles: sourceFiles, selfTest: selfTest };
 
-var failures = 0;
-sourceFiles(ROOT, []).sort().forEach(function (rel) {
-  var content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-  scan(content).forEach(function (f) {
-    console.log('  ' + (f.safe ? 'PASS' : 'FAIL') + ' ' + rel + ':' + f.line + ' ' + f.kind + (f.safe ? ' (static literal)' : ' (dynamic/executable)'));
-    if (!f.safe) failures++;
+if (require.main === module && process.argv.indexOf('--self-test') >= 0) process.exit(selfTest() ? 1 : 0);
+
+if (require.main === module) {
+  var failures = 0;
+  sourceFiles(ROOT, []).sort().forEach(function (rel) {
+    var content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    scan(content).forEach(function (f) {
+      console.log('  ' + (f.safe ? 'PASS' : 'FAIL') + ' ' + rel + ':' + f.line + ' ' + f.kind + (f.safe ? ' (static literal)' : ' (dynamic/executable)'));
+      if (!f.safe) failures++;
+    });
   });
-});
-if (failures) {
-  console.log('\nFAIL: ' + failures + ' dynamic or executable sink(s) found');
-  process.exit(1);
+  if (failures) {
+    console.log('\nFAIL: ' + failures + ' dynamic or executable sink(s) found');
+    process.exit(1);
+  }
+  console.log('PASS: no dynamic HTML sinks or executable string APIs found');
 }
-console.log('PASS: no dynamic HTML sinks or executable string APIs found');

@@ -120,6 +120,7 @@ near(m70.test, 6867.857142857143, 1e-6, 'margin at 70C exact (s)');
 console.log('\n--- Validation ---');
 A.sim.setEnvironment('CUSTOM'); S.phase='SURFACE';
 var bads = [
+  ['ambientTempC', ''], ['ambientTempC', '   '],
   ['gravityMS2', NaN], ['gravityMS2', Infinity], ['gravityMS2', -1], ['gravityMS2', 31],
   ['distanceKm', -1], ['distanceKm', 7e9], ['ambientTempC', -500], ['ambientTempC', 1000],
   ['doseRateMSvDay', -1], ['doseRateMSvDay', 11], ['paceKmh', 0.1], ['paceKmh', 9],
