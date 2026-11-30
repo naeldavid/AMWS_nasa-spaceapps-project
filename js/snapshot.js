@@ -88,7 +88,7 @@
 
     /* ---- vitals ---- */
     var vitals = {
-      hr:   { value: Math.round(v.hr),   unit: 'BPM',    cls: clsSev(sev('hr',   v.hr)),   assumed: true },
+      hr:   { value: Math.round(v.hr), raw: v.hr, unit: 'BPM', cls: clsSev(sev('hr', v.hr)), assumed: true },
       spo2: { value: Math.round(v.spo2), unit: '%',      cls: clsSev(sev('spo2', v.spo2)), assumed: true },
       temp: { value: v.temp.toFixed(1),  unit: '\u00b0C', cls: clsSev(sev('temp', v.temp)), assumed: true },
       resp: { value: Math.round(v.resp), unit: '/min',   cls: clsSev(sev('resp', v.resp)), assumed: true }

@@ -4,7 +4,6 @@
    ========================================================================= */
 (function (A) {
   'use strict';
-  var S = A.state;
   var COL = { nominal: '#3DDC97', caution: '#FFB020', warning: '#FF6B6F', emergency: '#FF6B6F' };
   /* Legacy numeric-key alias for dashboard.js compatibility */
   COL[0] = COL.nominal; COL[1] = COL.caution; COL[2] = COL.warning;
@@ -35,6 +34,10 @@
   function prefersReducedMotion() {
     return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
+  function currentHeartRate() {
+    var snap = A.currentSnapshot || A.snapshot();
+    return snap.vitals.hr.raw;
+  }
 
   CardioTrace.prototype.frame = function (dt) {
     var cv = this.cv, c = this.ctx;
@@ -49,7 +52,7 @@
         var sdt = 1 / pxPerSec; this.simT += sdt; this.beatT += sdt;
         if (this.beatT >= this.period) {
           this.beatT -= this.period;
-          var hr = Math.max(30, S.v.hr); this.period = (60 / hr) * (1 + (Math.random() - 0.5) * 0.04);
+          var hr = Math.max(30, currentHeartRate()); this.period = (60 / hr) * (1 + (Math.random() - 0.5) * 0.04);
           if (this.onBeat) this.onBeat();
         }
         var y = pqrst(this.beatT) + 0.025 * Math.sin(this.simT * 2 * Math.PI * 0.25) + (Math.random() - 0.5) * 0.018;
@@ -57,7 +60,7 @@
       }
     } else {
       // static trace (no sweep animation)
-      var period = 60 / Math.max(30, S.v.hr || 72);
+      var period = 60 / Math.max(30, currentHeartRate() || 72);
       for (var pxs = 0; pxs < W; pxs++) {
         var tt = (pxs / W) * this.secs;
         var bt = tt % period;
@@ -129,7 +132,8 @@
     c.beginPath(); c.arc(x1, y, 4 * d, 0, 7); c.fill();
     var vm = A.vm, link = vm ? vm.SV.link : 0;
     if (link === 2) return;
-    var delay = A.sim.oneWayDelay(), cyc = 1.2 + Math.log10(1 + delay) * 1.6;
+    var snap = A.currentSnapshot || A.snapshot();
+    var delay = snap.comms.oneWayS, cyc = 1.2 + Math.log10(1 + delay) * 1.6;
     for (var k = 0; k < 3; k++) {
       var p = ((t / cyc) + k / 3) % 1;
       var px = x0 + (x1 - x0) * p, py = y - 5 * d;

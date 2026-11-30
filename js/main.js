@@ -258,6 +258,7 @@
       var r = A.assess.run();
       A.buildVM();
       var snap = A.snapshot();
+      A.currentSnapshot = snap;
       A.bind(document.body, snap);
       A.dashboard.tick();
       A.watch.tick();
