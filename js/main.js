@@ -109,6 +109,9 @@
     /* walkback time using test pace from returnMargin */
     var rm = A.returnMargin();
     T.walkback = rm.walkTestS ? fmt.dur(rm.walkTestS) : '\u2014';
+    var walkbackEnv = sim.environment();
+    T.walkbackPace = walkbackEnv && isFinite(walkbackEnv.paceKmh)
+      ? '@ ' + walkbackEnv.paceKmh.toFixed(1) + ' km/h' : '';
     var marginS = rm.test !== null && isFinite(rm.test) ? rm.test : null;
     var coolS = rm.cool !== null && isFinite(rm.cool) ? rm.cool : null;
     function fmtMin(s) { return String(Math.round(Math.abs(s) / 60)); }
@@ -223,11 +226,20 @@
           : b.dataset.drawer === 'open';
         document.body.classList.toggle('drawer-open', open);
         if (drawer) drawer.setAttribute('aria-hidden', String(!open));
+        document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
+          toggle.setAttribute('aria-expanded', String(open));
+        });
       });
     });
     document.addEventListener('keydown', function (e) {
       if (e.target.matches('input, textarea')) return;
-      if (e.key === 'Escape') document.body.classList.remove('drawer-open');
+      if (e.key === 'Escape') {
+        document.body.classList.remove('drawer-open');
+        if (drawer) drawer.setAttribute('aria-hidden', 'true');
+        document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
+          toggle.setAttribute('aria-expanded', 'false');
+        });
+      }
       if (e.key === 'h' || e.key === 'H') A.watch.home();
       if (e.key === 'Backspace') { e.preventDefault(); A.watch.back(); }
     });

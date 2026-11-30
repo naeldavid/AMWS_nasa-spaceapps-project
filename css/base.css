@@ -271,6 +271,7 @@ button:not(:focus-visible) { outline: none; }
   top: 0;
   z-index: 100;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s4);
   padding: var(--s3) var(--s5);
@@ -346,17 +347,21 @@ button:not(:focus-visible) { outline: none; }
 @media (max-width: 1099px) {
   .main-stage { grid-template-columns: 1fr; }
   .watch-stage { justify-self: center; }
+  .topbar-meta { display: none; }
+  .topbar-actions { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
 }
 @media (max-width: 699px) {
   .main-stage { padding: var(--s4); gap: var(--s4); }
   .topbar { padding: var(--s2) var(--s4); gap: var(--s2); }
-  .topbar-meta { display: none; }
+  .topbar-actions { width: 100%; }
+  .sim-pill { flex: 1 1 100%; white-space: normal; }
+  .main-stage, .main-stage > *, .ground-view { min-width: 0; }
 }
 
-body.view-wrist .main-stage  { grid-template-columns: 1fr; }
-body.view-wrist .ground-view { display: none; }
-body.view-wrist .watch-stage { justify-self: center; }
-body.view-ground .watch-stage { display: none; }
+body[data-view="wrist"] .main-stage  { grid-template-columns: 1fr; }
+body[data-view="wrist"] .ground-view { display: none; }
+body[data-view="wrist"] .watch-stage { justify-self: center; }
+body[data-view="desktop"] .watch-stage { display: none; }
 
 /* ---- Drawer ---- */
 .drawer {
