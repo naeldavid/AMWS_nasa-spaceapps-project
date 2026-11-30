@@ -70,6 +70,12 @@ var ctx = {
   scrollTo: function () {},
   console: console
 };
+var randomSeed = 12345;
+ctx.Math = Object.create(Math);
+ctx.Math.random = function () {
+  randomSeed = (randomSeed * 1664525 + 1013904223) % 4294967296;
+  return randomSeed / 4294967296;
+};
 ctx.window = ctx;
 vm.createContext(ctx);
 
@@ -186,6 +192,29 @@ try {
 console.log('\n--- CUSTOM environment ---');
 assertTrue('ground view renders with CUSTOM selected', !customErr);
 if (customErr) console.error('    ' + customErr.message);
+
+/* ---- UI-level values against hand-computed constants ---- */
+A.sim.reset();
+A.state.metabolic = 1000;
+A.state.base.metabolic = 1000;
+A.state.nav.x = 3500; A.state.nav.y = 0;
+A.state.o2 = 100; A.state.suitBatt = 100; A.state.coolant = 100; A.state.scrubber = 50;
+A.assess.run();
+A.buildVM();
+var o2TimeText = makeEl('span'); o2TimeText.dataset = { t: 'o2Time' };
+var marginText = makeEl('span'); marginText.dataset = { t: 'margin' };
+var marginHeroText = makeEl('span'); marginHeroText.dataset = { t: 'marginHero' };
+var renderRoot = makeEl('div');
+renderRoot.querySelectorAll = function (selector) {
+  if (selector === '[data-t]') return [o2TimeText, marginText, marginHeroText];
+  return [];
+};
+A.bind(renderRoot);
+console.log('\n--- UI-level values (fixed seed ' + 12345 + ') ---');
+// O₂: 100% × 7 h at 1000 BTU/hr = 7h 00m remaining.
+assertTrue('rendered O₂ time is 7h 00m from 100% × 7 h', o2TimeText.textContent === '7h 00m');
+// Mars scrubber: 50% ÷ (2 × 100% / (7 × 3600)) = 105 min; walk = 3.5 km / 3.5 km/h = 60 min; margin = 45 min.
+assertTrue('rendered return margin is 45 min from raw Mars constants', marginText.textContent === '45 min' && marginHeroText.textContent === '45 min');
 
 /* ---- Summary ---- */
 console.log('\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500');
