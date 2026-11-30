@@ -239,6 +239,7 @@
         if (drawer) drawer.setAttribute('aria-hidden', String(!open));
         document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
           toggle.setAttribute('aria-expanded', String(open));
+          if (!open && drawer && drawer.contains(document.activeElement)) toggle.focus();
         });
       });
     });
@@ -249,6 +250,7 @@
         if (drawer) drawer.setAttribute('aria-hidden', 'true');
         document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
           toggle.setAttribute('aria-expanded', 'false');
+          if (drawer && drawer.contains(document.activeElement)) toggle.focus();
         });
       }
       if (e.key === 'h' || e.key === 'H') A.watch.home();
