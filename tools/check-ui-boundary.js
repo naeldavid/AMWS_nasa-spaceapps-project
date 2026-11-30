@@ -8,18 +8,19 @@ tools/check-ui-boundary.js — Fail if any of these patterns appear in UI files:
 
 const fs = require('fs');
 const path = require('path');
+const ROOT = path.join(__dirname, '..');
 
 const files = [
-  'js/ui.js', 'js/watch.js', 'js/dashboard.js', 'js/charts.js', 'presenter.js',
+  'js/ui.js', 'js/watch.js', 'js/dashboard.js', 'js/charts.js', 'js/presenter.js',
   'index.html', 'README.md'
 ];
 
 let found = 0;
 for (const f of files) {
-  const content = fs.readFileSync(path.join('/Users/nael/Documents/AMWS_nasa-spaceapps-project', f), 'utf8').toString();
-  const re = /A\.state|sim\.(o2Seconds|battSeconds|walkbackSeconds)|A\.LIMITS/gi;
-  if (re.test(content)) {
-    console.log(`  FAIL  ${f}: found "${re.exec(content)}"`);
+  const content = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const match = content.match(/A\.state|sim\.(o2Seconds|battSeconds|walkbackSeconds)|A\.LIMITS/i);
+  if (match) {
+    console.log(`  FAIL  ${f}: found "${match[0]}"`);
     found++;
   }
 }

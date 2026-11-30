@@ -7,15 +7,16 @@ use a literal template.
 
 const fs = require('fs');
 const path = require('path');
+const ROOT = path.join(__dirname, '..');
 
 const files = [
-  'js/ui.js', 'js/watch.js', 'js/dashboard.js', 'js/charts.js', 'presenter.js',
+  'js/ui.js', 'js/watch.js', 'js/dashboard.js', 'js/charts.js', 'js/presenter.js',
   'index.html', 'README.md'
 ];
 
 let found = 0;
 for (const f of files) {
-  const content = fs.readFileSync(path.join('/Users/nael/Documents/AMWS_nasa-spaceapps-project', f), 'utf8').toString();
+  const content = fs.readFileSync(path.join(ROOT, f), 'utf8');
   if (/\b(innerHTML|outerHTML|insertAdjacentHTML)\b/i.test(content)) {
     console.log(`  FAIL  ${f}: found innerHTML/outerHTML/insertAdjacentHTML usage`);
     found++;
