@@ -164,8 +164,19 @@
     /* data-chip → icon + text from vm.C */
     root.querySelectorAll('[data-chip]').forEach(function (el) {
       var c = vm && vm.C[el.dataset.chip]; if (!c) return;
-      var html = '<i aria-hidden="true">' + A.ICON[Math.min(2, c.sev)] + '</i>' + c.text;
-      if (el._h !== html) { el.innerHTML = html; el._h = html; el.classList.remove('sev-0','sev-1','sev-2'); el.classList.add('chip','sev-' + Math.min(2, c.sev)); }
+      var sev = Math.min(2, c.sev), signature = sev + '|' + c.text;
+      if (el._chipText !== signature) {
+        el.textContent = '';
+        var icon = document.createElement('i');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = A.ICON[sev];
+        var label = document.createElement('span');
+        label.textContent = String(c.text);
+        el.appendChild(icon); el.appendChild(label);
+        el._chipText = signature;
+        el.classList.remove('sev-0','sev-1','sev-2');
+        el.classList.add('chip','sev-' + sev);
+      }
     });
     /* data-bind → textContent from snapshot (for dashboard tiles in index.html) */
     if (snap) {
