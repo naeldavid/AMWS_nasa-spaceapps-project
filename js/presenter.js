@@ -8,6 +8,8 @@
      A.sim.setLocation(loc)        — change location + re-apply scenario
      A.sim.setPhase(phase)         — change phase + re-apply scenario
      A.sim.setComm(mode)           — change comm mode + re-apply scenario
+     A.sim.setEnvironment(env)     — select environment preset or CUSTOM
+     A.sim.setCustomEnvField(k, v) — update a validated custom-environment field
      A.sim.reset()                 — full state reset
      A.emergency.activate(reason)  — trigger emergency screen
      A.watch.seedMessages()        — re-seed comms messages after location change
