@@ -236,7 +236,10 @@
           ? !document.body.classList.contains('drawer-open')
           : b.dataset.drawer === 'open';
         document.body.classList.toggle('drawer-open', open);
-        if (drawer) drawer.setAttribute('aria-hidden', String(!open));
+        if (drawer) {
+          drawer.setAttribute('aria-hidden', String(!open));
+          drawer.inert = !open;
+        }
         document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
           toggle.setAttribute('aria-expanded', String(open));
           if (!open && drawer && drawer.contains(document.activeElement)) toggle.focus();
@@ -247,7 +250,10 @@
       if (e.target.matches('input, textarea')) return;
       if (e.key === 'Escape') {
         document.body.classList.remove('drawer-open');
-        if (drawer) drawer.setAttribute('aria-hidden', 'true');
+        if (drawer) {
+          drawer.setAttribute('aria-hidden', 'true');
+          drawer.inert = true;
+        }
         document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
           toggle.setAttribute('aria-expanded', 'false');
           if (drawer && drawer.contains(document.activeElement)) toggle.focus();
