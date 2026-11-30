@@ -88,7 +88,7 @@
     T.gravity = sc.gravity.toFixed(sc.gravity < 1 ? 2 : 1) + ' G'; T.altitude = sc.altitude;
     T.distEarth = fmt.km(sc.dist); T.distDest = sc.toGo === null ? 'ARRIVED' : fmt.km(sc.toGo);
     T.env = sc.env;
-    T.met = pad(S.met / 3600) + ':' + pad((S.met % 3600) / 60) + ':' + pad(S.met % 60);
+    T.met = 'DAY ' + Math.floor(S.met / 86400) + ' ' + fmt.hms(S.met % 86400);
     T.metDay = 'DAY ' + Math.floor(S.met / 86400); T.metClock = fmt.hms(S.met % 86400);
     T.utc = fmt.utc();
     var el = S.met - (S.metStartRef || 0);
