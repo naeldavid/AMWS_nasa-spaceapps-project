@@ -262,6 +262,8 @@
 
     /* ---- overall ---- */
     var worstAlert = A.alerts.active().reduce(function (m, a) { return a.sev > m ? a.sev : m; }, 0);
+    var history = {};
+    Object.keys(S.hist).forEach(function (key) { history[key] = S.hist[key].slice(); });
 
     var snap = {
       met:         met,
@@ -275,6 +277,7 @@
       evaElapsed:  evaElapsed,
       alerts:      alerts,
       environment: environment,
+      history:     history,
       overallCls:  CLS_MAP[Math.min(3, worstAlert)],
       emergency: {
         active:  S.emergency.active,

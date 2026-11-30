@@ -285,7 +285,7 @@
 
     sample: function () {
       var snap = A.snapshot();
-      var hist = A.state.hist;
+      var hist = snap.history;
       var vitalKeys = { hr: snap.vitals.hr, spo2: snap.vitals.spo2, resp: snap.vitals.resp, temp: snap.vitals.temp };
       Object.keys(sparks).forEach(function (key) {
         var sp = sparks[key];

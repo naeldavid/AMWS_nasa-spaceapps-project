@@ -361,6 +361,7 @@ button:not(:focus-visible) { outline: none; }
 body[data-view="wrist"] .main-stage  { grid-template-columns: 1fr; }
 body[data-view="wrist"] .ground-view { display: none; }
 body[data-view="wrist"] .watch-stage { justify-self: center; }
+body[data-view="desktop"] .main-stage { grid-template-columns: 1fr; }
 body[data-view="desktop"] .watch-stage { display: none; }
 
 /* ---- Drawer ---- */
