@@ -47,7 +47,11 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.tile:not(.sev-emergency):hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--black) 35%, transparent);
 }
 .tile header {
   display: flex;
@@ -83,10 +87,11 @@
   letter-spacing: -0.02em;
   display: block;
   margin-bottom: var(--s2);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--primary) 35%, transparent);
 }
-.margin-hero-val.sev-advisory, .margin-hero-val.sev-caution { color: var(--warning); }
-.margin-hero-val.sev-warning, .margin-hero-val.sev-cannot-reach { color: var(--critical); }
-.margin-hero-val.sev-emergency { color: var(--critical); }
+.margin-hero-val.sev-advisory, .margin-hero-val.sev-caution { color: var(--warning); text-shadow: 0 0 10px color-mix(in srgb, var(--warning) 35%, transparent); }
+.margin-hero-val.sev-warning, .margin-hero-val.sev-cannot-reach { color: var(--critical); text-shadow: 0 0 10px color-mix(in srgb, var(--critical) 35%, transparent); }
+.margin-hero-val.sev-emergency { color: var(--critical); text-shadow: 0 0 12px color-mix(in srgb, var(--emergency) 40%, transparent); }
 
 .margin-paces { display: flex; gap: var(--s3); margin-top: var(--s3); flex-wrap: wrap; }
 .pace-chip {
@@ -123,6 +128,7 @@
   color: var(--sev-text, var(--text));
   font-variant-numeric: tabular-nums;
   display: flex; align-items: baseline; gap: 3px;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--sev-text, var(--text)) 25%, transparent);
 }
 .vital-val .unit { font-size: 11px; color: var(--text-muted); font-weight: 400; }
 canvas.spark { width: 100%; height: 30px; display: block; margin-top: var(--s1); }
