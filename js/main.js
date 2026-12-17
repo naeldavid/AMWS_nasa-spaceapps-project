@@ -225,40 +225,13 @@
     A.watch.seedMessages();
     A.dashboard.init();
     A.presenter.init();
+    A.presenterDrawer.init();
 
     document.querySelectorAll('[data-view-btn]').forEach(function (b) {
       b.addEventListener('click', function () { setView(b.dataset.viewBtn); });
     });
-    var drawer = document.querySelector('#presenterDrawer');
-    document.querySelectorAll('[data-drawer]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var open = b.dataset.drawer === 'toggle'
-          ? !document.body.classList.contains('drawer-open')
-          : b.dataset.drawer === 'open';
-        document.body.classList.toggle('drawer-open', open);
-        if (drawer) {
-          drawer.setAttribute('aria-hidden', String(!open));
-          drawer.inert = !open;
-        }
-        document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
-          toggle.setAttribute('aria-expanded', String(open));
-          if (!open && drawer && drawer.contains(document.activeElement)) toggle.focus();
-        });
-      });
-    });
     document.addEventListener('keydown', function (e) {
       if (e.target.matches('input, textarea')) return;
-      if (e.key === 'Escape') {
-        document.body.classList.remove('drawer-open');
-        if (drawer) {
-          drawer.setAttribute('aria-hidden', 'true');
-          drawer.inert = true;
-        }
-        document.querySelectorAll('[data-drawer="toggle"]').forEach(function (toggle) {
-          toggle.setAttribute('aria-expanded', 'false');
-          if (drawer && drawer.contains(document.activeElement)) toggle.focus();
-        });
-      }
       if (e.key === 'h' || e.key === 'H') A.watch.home();
       if (e.key === 'Backspace') { e.preventDefault(); A.watch.back(); }
     });

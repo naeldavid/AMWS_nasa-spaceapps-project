@@ -13,6 +13,6 @@
     "check-cuts":   "node tools/check-cuts.js",
     "fuzz-check":   "node tests/fuzz-check.js",
     "soak-check":   "node tests/soak-check.js",
-    "test":         "node tests/boot-smoke.js && node tools/check-cuts.js && node tests/sim-check.js && node tests/assess-check.js && node tests/demo-check.js && node tests/env-check.js && node tests/guards-selftest.js && node tools/check-dom-safety.js && node tools/check-ui-boundary.js && node tests/fuzz-check.js"
+    "test":         "node tests/drawer-check.js && node tests/boot-smoke.js && node tools/check-cuts.js && node tests/sim-check.js && node tests/assess-check.js && node tests/demo-check.js && node tests/env-check.js && node tests/guards-selftest.js && node tools/check-dom-safety.js && node tools/check-ui-boundary.js && node tests/fuzz-check.js"
   }
 }

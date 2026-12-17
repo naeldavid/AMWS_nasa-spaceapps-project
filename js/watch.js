@@ -323,12 +323,12 @@
   var actions = {
     back: back,
     ack: function () { A.alerts.ackAll(); sig = ''; },
-    priority: function () { sendMsg('PRIORITY: REQUEST MEDICAL CONSULT', true); },
-    crew: function () { sendMsg('STATUS CHECK — ALL GOOD?', false, true); },
-    send: function (el) { sendMsg(A.CANNED_MESSAGES[+el.dataset.i], false); back(); },
-    emcomm: function () { sendMsg('EMERGENCY — CREW MEMBER AT RISK', true); A.emergency.activate('CREW · EMERGENCY COMM'); },
+    priority: function () { A.watch.sendMessage('PRIORITY: REQUEST MEDICAL CONSULT', true); },
+    crew: function () { A.watch.sendMessage('STATUS CHECK — ALL GOOD?', false, true); },
+    send: function (el) { A.watch.sendMessage(A.CANNED_MESSAGES[+el.dataset.i], false); back(); },
+    emcomm: function () { A.watch.sendMessage('EMERGENCY — CREW MEMBER AT RISK', true); A.emergency.activate('CREW · EMERGENCY COMM'); },
     cancelEm: function () { A.emergency.cancel(); },
-    emSend: function () { local.emergencySent = true; sendMsg('EMERGENCY · TELEMETRY ATTACHED', true); render(); },
+    emSend: function () { local.emergencySent = true; A.watch.sendMessage('EMERGENCY · TELEMETRY ATTACHED', true); render(); },
     check: function (el) { var i = +el.dataset.i; local.checklist[i] = !local.checklist[i]; render(); },
     startReturn: function () { local.returning = true; render(); }
   };
@@ -351,6 +351,10 @@
   }
 
   A.watch = {
+    sendMessage: function (text, priority, toCrew) {
+      sendMsg(String(text), !!priority, !!toCrew);
+      if (screenEl) render();
+    },
     init: function (rootEl) {
       root = rootEl; screenEl = root.querySelector('.w-screen');
       /* delegated taps */

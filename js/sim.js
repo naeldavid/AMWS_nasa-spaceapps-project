@@ -288,7 +288,7 @@
     },
 
     setConsumable: function (key, value) {
-      if (key !== 'o2' && key !== 'suitBatt') return false;
+      if (key !== 'o2' && key !== 'suitBatt' && key !== 'coolant' && key !== 'scrubber') return false;
       value = Number(value);
       if (!isFinite(value)) return false;
       S[key] = clamp(value, 0, 100);
